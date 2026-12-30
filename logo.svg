@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
-<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27262C"/><stop offset=".55" stop-color="#0C0C0D"/><stop offset="1" stop-color="#000"/></linearGradient>
-<linearGradient id="r" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#F6F6F8"/><stop offset="1" stop-color="#CDCDD4"/></linearGradient>
-<linearGradient id="l" x1=".2" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#D9D9DB"/><stop offset="1" stop-color="#B9B9BC"/></linearGradient>
-<clipPath id="c"><path d="M228 92h56a26 26 0 0 1 25 19l72 272a28 28 0 0 1-27 35H158a28 28 0 0 1-27-35l72-272a26 26 0 0 1 25-19z"/></clipPath></defs>
-<rect width="512" height="512" fill="url(#b)"/>
-<g clip-path="url(#c)"><rect x="100" y="80" width="156" height="350" fill="url(#l)"/><rect x="256" y="80" width="160" height="350" fill="url(#r)"/></g>
-<g id="p" stroke="#0A0A0B" stroke-linecap="round" fill="#0A0A0B"><path d="M256 348 302 158" stroke-width="17"/><circle cx="286" cy="224" r="27" stroke="none"/></g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#242428"/><stop offset=".6" stop-color="#0A0A0B"/><stop offset="1"/></linearGradient><linearGradient id="w" gradientUnits="userSpaceOnUse" x1="140" y1="110" x2="380" y2="400"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#CFCFD6"/></linearGradient></defs><rect width="512" height="512" fill="url(#b)"/><g fill="none" stroke="url(#w)" stroke-width="54" stroke-linecap="round"><path d="M150 356V300"/><path d="M256 356V226"/><path d="M362 356V156" stroke="#2FD27A"/></g></svg>
