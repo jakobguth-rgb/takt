@@ -54,8 +54,8 @@ const mark = (c = "") => `<svg class="mark ${c}" viewBox="116 122 280 268" aria-
 
 /* ---------- Daten ---------- */
 const DEMO = !!document.querySelector('meta[name="takt-demo"]');
-const KEY = DEMO ? "takt-demo-5" : "takt-1";
-const blank = () => ({ v: 1, ready: false, demo: false, plan: [], ov: {}, log: [], goals: {}, exams: [], tasks: [], lifts: [], metrics: [], timer: null, sf: { weekly: [], wlog: [], videos: [], projects: [], wins: [] } });
+const KEY = DEMO ? "takt-demo-6" : "takt-1";
+const blank = () => ({ v: 1, ready: false, demo: false, plan: [], ov: {}, log: [], goals: {}, exams: [], tasks: [], lifts: [], metrics: [], sess: [], games: [], tt: { age: null, few: false, pause: false, own: "", draft: [] }, timer: null, sf: { weekly: [], wlog: [], videos: [], projects: [], wins: [] } });
 let S = blank(), refs = new Map(), broken = false;
 const index = () => { refs = new Map(S.log.filter(l => l.ref).map(l => [l.ref, l])); };
 const save = () => {
@@ -158,7 +158,7 @@ const setEff = (id, n) => {
 let rq = [], rqt = 0;
 const nextRate = () => { clearTimeout(rqt); if (sheetFn || $("timer").classList.contains("on") || !$("ob").hidden) { rq = []; return; } let id; while ((id = rq.shift())) if (S.log.some(l => l.id === id && !l.eff)) { F = { rid: id }; return openSheet(shRate); } };
 const askRate = id => { rq.push(id); clearTimeout(rqt); rqt = setTimeout(nextRate, 800); };
-const shRate = () => { const l = S.log.find(x => x.id === F.rid); if (!l) return ""; return `<div style="display:flex;align-items:center;gap:14px">${ico(l.area)}<div style="flex:1"><h2 class="ell">${esc(nameOf(l))}</h2><p class="mut sm">${hm(l.min)} geschafft</p></div></div>${rateBox(l)}<button class="btn rdone ${l.eff ? "" : "q"}" style="margin-top:20px" data-a="rateDone">${l.eff ? "Fertig" : "Ohne Bewertung"}</button>`; };
+const shRate = () => { const l = S.log.find(x => x.id === F.rid); if (!l) return ""; return `<div style="display:flex;align-items:center;gap:14px">${ico(l.area)}<div style="flex:1"><h2 class="ell">${esc(nameOf(l))}</h2><p class="mut sm">${hm(l.min)} geschafft</p></div></div>${rateBox(l)}${l.area === "tt" ? noteRow(l) : ""}<button class="btn rdone ${l.eff ? "" : "q"}" style="margin-top:20px" data-a="rateDone">${l.eff ? "Fertig" : "Ohne Bewertung"}</button>`; };
 
 /* ---------- Bausteine ---------- */
 const row = o => {
@@ -347,7 +347,7 @@ const shMet = () => {
   return `<div style="display:flex;gap:10px;align-items:center"><h2 style="flex:1;overflow-wrap:anywhere">${esc(q.name)}</h2><button class="mut sm" style="min-height:44px;padding:0 4px" data-a="metEdit">Bearbeiten</button></div>
   ${n ? `<div style="margin-top:8px"><div class="mut sm" id="ml"></div><div class="big" id="mv"></div><div class="sm mut">${to || (n > 1 ? `${diff(q, l.v - v[0].v)} seit ${dm(v[0].date)}` : "")}</div></div>` : ""}${n > 1 ? `<div class="plot" id="mc" style="margin-inline:-20px"></div>` : ""}
   <div class="f"><label for="mn">${q.unit ? "Neuer Wert in " + esc(q.unit) : "Neuer Wert"}</label><div class="st"><button data-a="metStep" data-d="-1" aria-label="weniger">−</button><input id="mn" data-f="v" inputmode="decimal" autocomplete="off" value="${esc(F.v)}" placeholder="0"><button data-a="metStep" data-d="1" aria-label="mehr">+</button></div></div>
-  <div class="f"><label for="md">Tag</label><input class="in" id="md" type="date" data-f="date" value="${F.date}" max="${today()}"></div><button class="btn" data-a="metAdd">Eintragen</button>
+  <div class="f"><label for="md">Tag</label><input class="in" id="md" type="date" data-f="date" value="${F.date}" max="${today()}"></div>${F.hint ? `<p class="mut sm" style="margin:16px 4px 0">${F.hint}</p>` : ""}<button class="btn" data-a="metAdd">Eintragen</button>${q === ttrM() ? `<button class="btn q" data-a="ttCalc">TTR-Rechner</button>` : ""}
   ${n ? `<div class="f"><span class="lb">Verlauf</span><div class="card">${v.slice(-(F.all ? 400 : 5)).reverse().map(x => `<div class="row flat"><span class="t num">${val(q, x.v)}</span><span class="mut sm">${dm(x.date)}</span><button class="mut" data-a="metValDel" data-id="${x.id}" aria-label="Wert löschen" style="width:40px;height:44px;display:grid;place-items:center">${ic(I.trash)}</button></div>`).join("")}</div>${n > 5 && !F.all ? `<button class="btn x" data-a="metAll">Alle ${n} anzeigen</button>` : ""}</div>` : ""}`;
 };
 const shMetEdit = () => `<h2>${F.id ? "Messwert" : "Eigener Messwert"}</h2><div class="f">${area5("metArea", F.area, true)}</div><div class="two f"><div><label class="lb" for="mx">Name</label><input class="in" id="mx" data-f="name" value="${esc(F.name)}" placeholder="Zum Beispiel: 5 km" maxlength="40" autocomplete="off"></div><div><label class="lb" for="mu">Einheit</label><input class="in" id="mu" data-f="unit" value="${esc(F.unit)}" placeholder="min, kg, %" maxlength="12" autocomplete="off"></div></div>
@@ -372,7 +372,7 @@ const XM = {
   metOpen: d => { const q = S.metrics.find(x => x.id === d.id), l = q.vals[q.vals.length - 1]; F = { mid: q.id, v: l ? kg(l.v).replace(/\./g, "") : "", date: today() }; openSheet(shMet); },
   metStep: d => { const q = S.metrics.find(x => x.id === F.mid), v = (num(F.v) ?? 0) + d.d * (q.step || 1); F.v = kg(Math.max(0, Math.round(v * 100) / 100)).replace(/\./g, ""); $("mn").value = F.v; },
   metAdd: () => {
-    const v = num(F.v), dt = F.date, id = F.mid; if (v == null) return toast("Trag noch eine Zahl ein."); if (!dt) return toast("Wähle noch einen Tag."); if (dt > today()) return toast("Dieser Tag liegt noch vor dir."); hap(); document.activeElement?.blur?.();
+    const id = F.mid, dt = F.date, q0 = S.metrics.find(x => x.id === id), v = num(q0.step >= 1 && /^\s*\d{1,3}(\.\d{3})+\s*$/.test(F.v) ? F.v.replace(/\./g, "") : F.v); if (v == null) return toast("Trag noch eine Zahl ein."); if (!dt) return toast("Wähle noch einen Tag."); if (dt > today()) return toast("Dieser Tag liegt noch vor dir."); if (q0 === ttrM() && !(v >= 100 && v <= 4000)) return toast("Das sieht nicht nach einem TTR aus, zum Beispiel 1450."); hap(); F.hint = ""; document.activeElement?.blur?.();
     const q = S.metrics.find(x => x.id === id), o = q.vals.filter(x => x.date !== dt).map(x => x.v), rec = q.dir && o.length > 2 && (q.dir > 0 ? v > Math.max(...o) : v < Math.min(...o)), had = o.length !== q.vals.length;
     act(rec ? "Neuer Bestwert" : had ? "Wert für diesen Tag ersetzt" : "Eingetragen", () => { const q = S.metrics.find(x => x.id === id); q.vals = q.vals.filter(x => x.date !== dt).concat({ id: uid(), date: dt, v }).sort((a, b) => a.date < b.date ? -1 : 1); });
   },
@@ -382,7 +382,79 @@ const XM = {
   metSave: () => { const name = F.name.trim(), g = num(F.goal), { id, area, dir: dr, daily } = F, unit = F.unit.trim(), nid = id || uid(); if (!name) return toast("Gib dem Messwert noch einen Namen."); if (F.goal.trim() && g == null) return toast("Das Ziel muss eine Zahl sein."); act(id ? "Gespeichert" : null, () => { const x = { area, name, unit, dir: dr, daily, goal: g }; if (id) Object.assign(S.metrics.find(q => q.id === id), x); else S.metrics.push({ id: nid, step: 1, vals: [], ...x }); }); XM.metOpen({ id: nid }); },
   metDel: () => { const id = F.id; closeSheet(); act("Messwert gelöscht", () => { S.metrics = S.metrics.filter(x => x.id !== id); }); }
 };
-const shPlus = () => `<h2>Jetzt starten</h2><div class="f" style="margin-top:16px">${area5("free", null)}</div><div class="card" style="margin-top:22px">${link("plan", "week", "Einheit planen", "Einmal oder jede Woche")}${link("logNew", "tick", "Nachtragen", "Was du schon gemacht hast")}${link("metPick", "stat", "Messwert eintragen", "Schlaf, Sprintzeit, TTR und mehr")}</div>`;
+/* ---------- Tischtennis ---------- */
+/* Regeln: Beschreibung der andro-Rangliste, Stand 14.08.2025. Gerundet wird erst über alle Einzel einer Veranstaltung */
+const TQ = ["Aufschlag", "Rückschlag", "Vorhand", "Rückhand", "Block", "Konter", "Schupf", "Beinarbeit", "Taktik", "Nerven"];
+const AG = [["u16", "Unter 16"], ["u21", "Unter 21"], ["ab", "Ab 21"]];
+const ttrM = () => S.metrics.find(q => q.area === "tt" && /ttr/i.test(q.name)), ttrL = () => { const q = ttrM(); return q && q.vals.length ? q.vals[q.vals.length - 1].v : null; };
+const ttrMake = () => { let q = ttrM(); if (!q) { const [name, unit, st, dr] = TM.tt[0]; S.metrics.push(q = { id: uid(), area: "tt", name, unit, step: st, dir: dr, daily: false, goal: null, vals: [] }); } return q; };
+const ttK = () => 16 + ({ u21: 4, u16: 8 }[S.tt.age] || 0) + (S.tt.few ? 4 : 0) + (S.tt.pause ? 4 : 0);
+const chance = (a, b) => 1 / (1 + 10 ** ((b - a) / 150));
+const tv = x => { const n = parseInt(String(x ?? "").replace(/\D/g, ""), 10); return n >= 100 && n <= 4000 ? n : null; };
+const pt = d => sgn(Math.round(d * 10) / 10);
+const ttC = () => {
+  const own = S.tt.age ? tv(S.tt.own) : null, L = S.tt.draft.map(g => { const t = tv(g.t); if (!own || !t) return null; const p = chance(own, t); return { t, p, w: g.w, d: g.w == null ? 0 : ttK() * (g.w - p) }; }), f = L.filter(x => x && x.w != null), raw = f.reduce((n, x) => n + x.d, 0);
+  return { own, L, f, won: f.filter(x => x.w).length, diff: Math.round(raw) };
+};
+const ttTop = c => `<div class="mut sm">${c.f.length ? `Neuer TTR nach ${c.f.length} ${c.f.length === 1 ? "Spiel" : "Spielen"}` : "Dein TTR"}</div><div class="big">${c.own ? nf(c.own + c.diff) : "–"}</div><div class="sm mut">${c.f.length ? `<span class="${c.diff > 0 ? "up" : ""}">${sgn(c.diff)}</span> bei ${c.won}:${c.f.length - c.won}` : c.own ? "Trag deine Gegner ein" : S.tt.age ? "Trag zuerst deinen TTR ein" : "Wähl zuerst dein Alter"}</div>`;
+const ttRow = x => !x ? "" : `Chance ${Math.round(x.p * 100)} % · ${x.w == null ? `Sieg ${pt(ttK() * (1 - x.p))} · Niederlage ${pt(-ttK() * x.p)}` : `${pt(x.d)} Punkte`}`;
+const ttOut = () => { const c = ttC(); if (!$("tr")) return; $("tr").innerHTML = ttTop(c); c.L.forEach((x, i) => { if ($("o" + i)) $("o" + i).textContent = ttRow(x); }); };
+const shCalc = () => {
+  const t = S.tt, c = ttC(), cfg = F.cfg || !t.age;
+  return `<h2>TTR-Rechner</h2><div id="tr" style="margin-top:14px" aria-live="polite">${ttTop(c)}</div>
+  ${cfg ? `<div class="f"><span class="lb">Dein Alter</span>${seg("ttAge", t.age, AG)}</div>${t.age ? `<div class="f"><span class="lb">Trifft das auf dich zu?</span><div class="chips"><button data-a="ttFlag" data-v="few" aria-pressed="${!!t.few}">Weniger als 30 Einzel insgesamt</button><button data-a="ttFlag" data-v="pause" aria-pressed="${!!t.pause}">Über ein Jahr nicht gespielt</button></div></div>` : ""}` : ""}
+  <div class="f"><label for="to">Dein TTR vor dem Spieltag</label><input class="in" id="to" data-o="own" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(t.own)}" placeholder="Zum Beispiel: 1450"></div>
+  <div class="f"><span class="lb">Gegner</span><div class="card">${t.draft.map((g, i) => `<div class="tg"><div><input class="in" data-o="${i}" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(g.t)}" placeholder="TTR" aria-label="TTR von Gegner ${i + 1}"><button data-a="ttWin" data-i="${i}" data-v="1" aria-pressed="${g.w === 1}">Sieg</button><button data-a="ttWin" data-i="${i}" data-v="0" aria-pressed="${g.w === 0}">Verloren</button><button class="mut" data-a="ttDel" data-i="${i}" aria-label="Spiel ${i + 1} entfernen">${ic(I.trash)}</button></div><p class="mut sm num" id="o${i}">${ttRow(c.L[i])}</p></div>`).join("")}<button class="row addr" data-a="ttAdd"><span class="ico">${ic(I.plus)}</span><span class="t"><b>Weiteres Spiel</b></span></button></div></div>
+  <div class="f"><label for="td">Tag</label><input class="in" id="td" type="date" data-f="date" value="${F.date}" max="${today()}"></div>
+  <button class="btn" data-a="ttSave">Spieltag speichern</button>
+  ${cfg ? "" : `<button class="btn x" data-a="ttCfg">${AG.find(a => a[0] === t.age)[1]}, Konstante ${ttK()} ändern</button>`}
+  <p class="mut xs" style="margin:10px 4px 0">Gerechnet wie in der andro-Rangliste, Stand August 2025. Alle Spiele eines Spieltags zählen zusammen. Quartalsbonus und Nachmeldungen sind nicht dabei, es gilt der Wert bei myTischtennis.</p>`;
+};
+const gRes = g => { const w = g.list.filter(x => x.w).length; return `${w}:${g.list.length - w}`; };
+const shGame = () => { const g = S.games.find(x => x.id === F.gid); if (!g) return ""; return `<h2>${gRes(g)}</h2><p class="mut sm">${dl(g.date)}</p><div class="card" style="margin-top:18px">${g.list.map(x => `<div class="row flat"><span class="t num"><b class="b">Gegen ${nf(x.t)}</b><span class="mut sm">${x.w ? "Sieg" : "Niederlage"}, Chance ${Math.round(chance(g.own, x.t) * 100)} %</span></span><span class="r num ${x.w ? "up" : ""}">${pt(g.k * (x.w - chance(g.own, x.t)))}</span></div>`).join("")}</div><p class="mut sm" style="margin:14px 4px 0">TTR ${nf(g.own)} → ${nf(g.own + g.diff)} (${sgn(g.diff)})</p><button class="btn" data-a="close">Fertig</button><button class="btn x" data-a="gameDel">Spieltag löschen</button>`; };
+/* Notizen: was klappte, was geübt werden soll */
+const nChips = (k, l) => `<div class="chips">${[...TQ, ...l.filter(x => !TQ.includes(x))].map(x => `<button data-a="noteT" data-k="${k}" data-v="${esc(x)}" aria-pressed="${l.includes(x)}">${esc(x)}</button>`).join("")}</div>`;
+const shNote = () => `<h2>Wie lief es?</h2><p class="mut sm">${F.date === today() ? "Heute" : dl(F.date)}</p>
+  <div class="f"><span class="lb">Was hat gut geklappt?</span>${nChips("good", F.good)}<input class="in" data-f="gx" value="${esc(F.gx)}" placeholder="Etwas anderes" aria-label="Was noch gut geklappt hat" maxlength="80" autocomplete="off" style="margin-top:10px"></div>
+  <div class="f"><span class="lb">Was willst du üben?</span>${nChips("work", F.work)}<input class="in" data-f="wx" value="${esc(F.wx)}" placeholder="Zum Beispiel: kurzer Aufschlag in die Vorhand" aria-label="Was du noch üben willst" maxlength="80" autocomplete="off" style="margin-top:10px"></div>
+  <div class="f"><label for="nm">Sonst noch etwas?</label><textarea class="in" id="nm" data-f="memo" rows="3" maxlength="2000" placeholder="Gegner, Material, Gefühl">${esc(F.memo)}</textarea></div>${F.l ? "" : `<div class="f"><label for="nd">Tag</label><input class="in" id="nd" type="date" data-f="date" value="${F.date}" max="${today()}"></div>`}
+  <button class="btn" data-a="noteSave">Speichern</button>${F.id ? `<button class="btn x" data-a="noteDel">Notiz löschen</button>` : ""}`;
+const nTxt = n => [n.good.length ? `<span class="up">Gut</span> ${esc(n.good.join(", "))}` : "", n.work.length ? `<span style="color:var(--ink)">Üben</span> ${esc(n.work.join(", "))}` : "", n.memo ? esc(n.memo.length > 90 ? n.memo.slice(0, 88) + "…" : n.memo) : ""].filter(Boolean).map(x => `<span class="mut sm">${x}</span>`).join("");
+const noteRow = l => { const n = S.sess.find(x => x.l === l.id); return `<div class="card" style="margin-top:22px"><button class="row tap" data-a="noteNew" data-id="${l.id}"><span class="ico">${ic(I.edit || I.plus)}</span><span class="t"><b class="b">${n ? "Notiz" : "Was lief gut, was willst du üben?"}</b>${n ? nTxt(n) : ""}</span>${ic(I.right, "chev")}</button></div>`; };
+const ttCard = () => { const q = ttrM(), v = q ? q.vals : [], l = v[v.length - 1]; return `<section>${l ? `<div class="tiles">${tile(`data-a="metOpen" data-id="${q.id}"`, "TTR-Wert", nf(l.v), v.length > 1 ? `${diff(q, l.v - v[0].v)} seit ${dm(v[0].date)}${q.goal ? `, Ziel ${nf(q.goal)}` : ""}` : `Stand ${dm(l.date)}`, sl(v.slice(-30).map(x => x.v)), "w")}</div>` : `<div class="card"><div class="empty"><b>Wo stehst du gerade?</b>Trag deinen jetzigen TTR ein. Ab dann siehst du hier jeden Schritt nach oben.</div></div>`}<div class="pair tp"><button class="btn ${l ? "q" : ""}" data-a="ttrNew">${l ? "Neuer Stand" : "TTR eintragen"}</button><button class="btn q" data-a="ttCalc">Rechner</button></div></section>`; };
+const ttMore = () => {
+  const m = {}, since = add(today(), -83), key = x => x.trim().toLowerCase(); S.sess.forEach(n => { if (n.date < since) return; [["good", 0], ["work", 1]].forEach(([k, i]) => n[k].forEach(x => { const q = m[key(x)] ||= { x, n: [0, 0] }; q.n[i]++; })); });
+  const q = Object.values(m).sort((a, b) => b.n[0] + b.n[1] - a.n[0] - a.n[1]).slice(0, 6), top = Math.max(1, ...q.map(x => x.n[0] + x.n[1])), by = (a, b) => a.date < b.date ? 1 : -1, g = S.games.slice().sort(by), all = g.flatMap(x => x.list), w = all.filter(x => x.w).length, n = S.sess.slice().sort(by);
+  return `<section><div class="sh"><h2>Notizen</h2>${n.length ? `<button data-a="noteNew">Neu</button>` : ""}</div>
+  ${q.length > 2 ? `<div class="card tq"><div class="tl mut sm"><span><i class="on"></i>klappt</span><span><i></i>noch üben</span><span style="margin-left:auto">12 Wochen</span></div>${q.map(x => `<div class="tr" role="img" aria-label="${esc(x.x)}: ${x.n[0]} mal geklappt, ${x.n[1]} mal noch üben"><span class="ell">${esc(x.x)}</span><em>${x.n[0] ? `<i class="on" style="width:${x.n[0] / top * 100}%"></i>` : ""}${x.n[1] ? `<i style="width:${x.n[1] / top * 100}%"></i>` : ""}</em><span class="num mut">${x.n[0]} / ${x.n[1]}</span></div>`).join("")}</div>` : ""}
+  <div class="card">${n.length ? n.slice(0, F.allN ? 400 : 3).map(x => `<button class="row flat tap nt" data-a="noteNew" data-n="${x.id}"><span class="t"><b class="b">${x.date === today() ? "Heute" : dk(x.date)}</b>${nTxt(x)}</span>${ic(I.right, "chev")}</button>`).join("") : `<button class="row tap" data-a="noteNew"><span class="ico">${ic(I.plus)}</span><span class="t"><b class="b">Erste Notiz schreiben</b><span class="mut sm">Was klappt, was willst du üben?</span></span></button>`}</div>${n.length > 3 && !F.allN ? `<button class="btn x" data-a="noteAll">Alle ${n.length} anzeigen</button>` : ""}</section>
+  ${g.length ? `<section><div class="sh"><h2>Spieltage</h2><span class="mut sm">${w}:${all.length - w} gesamt</span></div><div class="card">${g.slice(0, 5).map(x => `<button class="row flat tap" data-a="gameOpen" data-id="${x.id}"><span class="t"><b class="b num">${gRes(x)}</b><span class="mut sm">${dk(x.date)}</span></span><span class="r num ${x.diff > 0 ? "up" : ""}">${sgn(x.diff)}</span></button>`).join("")}</div></section>` : ""}`;
+};
+const XT = {
+  ttrNew: () => { let id; act(null, () => { id = ttrMake().id; }); XM.metOpen({ id }); },
+  ttCalc: () => { const t = S.tt; if (!t.draft.some(g => g.t || g.w != null)) { t.draft = [{ t: "", w: null }]; t.own = ttrL() ? String(Math.round(ttrL())) : t.own; } F = { date: today() }; openSheet(shCalc); },
+  ttAge: d => { S.tt.age = d.v; F.cfg = true; save(); reSheet(); }, ttFlag: d => { S.tt[d.v] = !S.tt[d.v]; save(); reSheet(); }, ttCfg: () => { F.cfg = true; reSheet(); $("sb").scrollTo({ top: 0, behavior: "smooth" }); },
+  ttWin: d => { const g = S.tt.draft[d.i], v = +d.v; g.w = g.w === v ? null : v; hap(); save(); reSheet(); },
+  ttAdd: () => { if (S.tt.draft.length > 29) return; S.tt.draft.push({ t: "", w: null }); save(); reSheet(); $("sb").querySelector(`[data-o="${S.tt.draft.length - 1}"]`)?.focus(); },
+  ttDel: d => { S.tt.draft.splice(+d.i, 1); if (!S.tt.draft.length) S.tt.draft.push({ t: "", w: null }); save(); reSheet(); },
+  ttSave: () => {
+    const c = ttC(), date = F.date; if (!S.tt.age) return toast("Wähl noch dein Alter."); if (!c.own) return toast("Trag noch deinen TTR ein, zum Beispiel 1450."); if (!c.f.length) return toast("Trag mindestens ein Spiel mit Ergebnis ein."); if (S.tt.draft.some((g, i) => (g.t || g.w != null) && !(c.L[i] && g.w != null))) return toast("Bei einem Spiel fehlt noch TTR oder Ergebnis."); if (!date || date > today()) return toast("Wähl noch einen Tag bis heute.");
+    hap(); closeSheet(); let id; act("Spieltag gespeichert", () => { S.games.push({ id: uid(), date, own: c.own, k: ttK(), diff: c.diff, list: c.f.map(({ t, w }) => ({ t, w })) }); S.tt.draft = []; S.tt.own = ""; id = ttrMake().id; });
+    F = { mid: id, v: String(c.own + c.diff), date, hint: `Ausgerechnet: ${nf(c.own)} ${sgn(c.diff)}. Vergleich mit myTischtennis und trag deinen neuen Stand ein.` }; openSheet(shMet);
+  },
+  gameOpen: d => { F = { gid: d.id }; openSheet(shGame); }, gameDel: () => { const id = F.gid; closeSheet(); act("Spieltag gelöscht", () => { S.games = S.games.filter(x => x.id !== id); }); },
+  noteNew: d => { const l = d.id && S.log.find(x => x.id === d.id), n = d.n ? S.sess.find(x => x.id === d.n) : l && S.sess.find(x => x.l === l.id); F = { good: [], work: [], memo: "", date: l ? l.date : today(), ...(l ? { l: l.id } : {}), ...(n ? JSON.parse(JSON.stringify(n)) : {}), gx: "", wx: "" }; openSheet(shNote); },
+  noteT: d => { const l = F[d.k]; F[d.k] = l.includes(d.v) ? l.filter(x => x !== d.v) : [...l, d.v]; reSheet(); },
+  noteAll: () => { F = { allN: true }; render(); },
+  noteSave: () => {
+    const plus = (l, x) => (x = x.trim()) && !l.includes(x) ? [...l, x] : l, n = { id: F.id || uid(), date: F.date, good: plus(F.good, F.gx), work: plus(F.work, F.wx), memo: F.memo.trim(), ...(F.l ? { l: F.l } : {}) }, o = S.sess.find(x => x.id === n.id), q = rq;
+    if (!n.good.length && !n.work.length && !n.memo) return toast("Tipp an, was geklappt hat oder was du üben willst."); if (!n.date || n.date > today()) return toast("Wähl noch einen Tag bis heute.");
+    const neu = n.work.filter(x => !(o && o.work.includes(x)) && !S.tasks.some(t => t.area === "tt" && !t.done && t.text.toLowerCase() === x.toLowerCase())); closeSheet(); rq = q; if (q.length) rqt = setTimeout(nextRate, 420);
+    act("Notiert", () => { S.sess = S.sess.filter(x => x.id !== n.id).concat(n); neu.forEach(text => S.tasks.push({ id: uid(), area: "tt", text })); });
+  },
+  noteDel: () => { const id = F.id; closeSheet(); act("Notiz gelöscht", () => { S.sess = S.sess.filter(x => x.id !== id); }); }
+};
+const shPlus = () => `<h2>Jetzt starten</h2><div class="f" style="margin-top:16px">${area5("free", null)}</div><div class="card" style="margin-top:22px">${link("plan", "week", "Einheit planen", "Einmal oder jede Woche")}${link("logNew", "tick", "Nachtragen", "Was du schon gemacht hast")}${link("metPick", "stat", "Messwert eintragen", "Schlaf, Sprintzeit, TTR und mehr")}${link("ttCalc", "tt", "TTR-Rechner", "Punkte nach dem Spieltag")}</div>`;
 const drawStat = anim => { drawMin(); drawEff(anim); };
 const drawMin = () => cols($("sc"), { b: buckets(sr), ids: filt ? [filt] : A.map(a => a.id), k: "s" + sr, onSel: (x, v, t) => {
   $("sl").textContent = (filt ? ar(filt).name + ", " : "") + x.t; $("sv").innerHTML = big(t);
@@ -524,15 +596,18 @@ const vMore = () => {
 const vArea = id => {
   const a = ar(id), t = today(), up = []; for (let i = 0; i < 14 && up.length < 4; i++) occ(add(t, i)).filter(o => o.area === id && !o.log).forEach(o => up.length < 4 && up.push(o));
   const td = occ(t).find(o => o.area === id && !o.log), ls = S.log.filter(l => l.area === id).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0).slice(-6).reverse(), ea = avgE(rated(add(t, -83), t, id));
-  const tasks = S.tasks.filter(x => x.area === id), op = tasks.filter(x => !x.done), dn = tasks.filter(x => x.done).slice(-5).reverse();
+  const tasks = S.tasks.filter(x => x.area === id), op = tasks.filter(x => !x.done), dn = tasks.filter(x => x.done).slice(-5).reverse(), ms = S.metrics.filter(q => q.area === id && !(id === "tt" && q === ttrM()));
+  const todo = `<section><div class="sh"><h2>${id === "tt" ? "Das will ich üben" : "Aufgaben"}</h2><span class="mut sm">${op.length ? op.length + " offen" : ""}</span></div><div class="card">${op.concat(dn).map(taskRow).join("")}${addForm("task", id, { sf: "Zum Beispiel: Exportfehler beheben", abi: "Zum Beispiel: Analysis wiederholen", tt: "Zum Beispiel: kurzer Aufschlag" }[id] || "Neue Aufgabe")}</div></section>`;
   return `<main><button class="back" data-a="pop">${ic(I.left)}Zurück</button><div class="head" style="display:flex;align-items:center;gap:14px">${ico(id)}<h1>${a.full}</h1></div>
   <div><div class="mut sm" id="al"></div><div class="big" id="av"></div><div class="cols" id="ac"></div></div>
   <div><button class="pill" data-a="free" data-id="${id}"><span class="go">${ic(I.play)}</span><span class="t"><b>Jetzt starten</b><span>${td ? esc(nameOf(td)) + ", " + hm(td.dur) + " geplant" : "Timer ohne Plan"}</span></span>${ic(I.right)}</button></div>
+  ${id === "tt" ? ttCard() : ""}
   ${id === "abi" ? `<section><div class="sh"><h2>Prüfungen</h2><button data-a="exam">Neu</button></div><div class="card">${S.exams.length ? S.exams.slice().sort((x, y) => x.date < y.date ? -1 : 1).map(e => `<button class="row flat tap" data-a="exam" data-id="${e.id}"><span class="t"><b class="b ell">${esc(e.name)}</b><span class="mut sm">${dl(e.date)}</span></span><span class="r">${e.date < t ? "vorbei" : inDays(e.date)}</span></button>`).join("") : `<div class="empty"><b>Noch keine Prüfung</b>Trag deine Termine ein, dann zählt Rise die Tage.</div>`}</div></section>` : ""}
   ${id === "kraft" ? `<section><div class="sh"><h2>Kraftwerte</h2><button data-a="lift">Neue Übung</button></div><div class="card">${S.lifts.length ? S.lifts.map(l => { const s = liftDays(l), q = s[s.length - 1], f = s[0]; return `<button class="row flat tap" data-a="liftOpen" data-id="${l.id}"><span class="t"><b class="b ell">${esc(l.name)}</b><span class="mut sm">${q ? kg(q.kg) + " kg × " + q.reps + ", " + dm(q.date) : "Noch kein Satz"}</span></span>${s.length > 1 ? spark(s.slice(-10).map(x => x.e), G) : ""}<span class="r">${q ? nf(Math.round(q.e)) + " kg" : ""}${s.length > 1 ? `<small>${q.e >= f.e ? "+" : "−"}${nf(Math.abs(Math.round(q.e - f.e)))} kg</small>` : ""}</span></button>`; }).join("") : `<div class="empty"><b>Noch keine Übung</b>Trag Gewicht und Wiederholungen ein und sieh deine Kurve.</div>`}</div>${S.lifts.length ? `<p class="mut xs" style="margin:10px 4px 0">Rechts: geschätztes Maximum für eine Wiederholung</p>` : ""}</section>` : ""}
-  <section><div class="sh"><h2>Messwerte</h2>${S.metrics.some(q => q.area === id) ? `<button data-a="metNew" data-id="${id}">Neu</button>` : ""}</div>${S.metrics.some(q => q.area === id) ? `<div class="tiles">${S.metrics.filter(q => q.area === id).map(mTile).join("")}</div>` : sugs(id)}</section>
+  ${id === "tt" ? todo + ttMore() : ""}
+  <section><div class="sh"><h2>${id === "tt" ? "Weitere Messwerte" : "Messwerte"}</h2>${ms.length ? `<button data-a="metNew" data-id="${id}">Neu</button>` : ""}</div>${ms.length ? `<div class="tiles">${ms.map(mTile).join("")}</div>` : sugs(id)}</section>
   ${ls.length ? `<section><div class="sh"><h2>Letzte Einheiten</h2><span class="mut sm">${ea ? "im Schnitt " + n1(ea) + " von 5" : ""}</span></div><div class="card">${ls.map(l => `<button class="row flat tap" data-a="open" data-k="${esc(l.ref && byKey(l.ref) ? l.ref : "L" + l.id)}"><span class="t"><b class="b ell">${esc(nameOf(l))}</b><span class="mut sm num">${l.date === t ? "Heute" : dk(l.date)} · ${hm(l.min)}</span></span>${l.eff ? eb(l.eff) : `<span class="mut sm">Bewerten</span>`}</button>`).join("")}</div></section>` : ""}
-  <section><div class="sh"><h2>Aufgaben</h2><span class="mut sm">${op.length ? op.length + " offen" : ""}</span></div><div class="card">${op.concat(dn).map(taskRow).join("")}${addForm("task", id, { sf: "Zum Beispiel: Exportfehler beheben", abi: "Zum Beispiel: Analysis wiederholen", tt: "Zum Beispiel: Aufschlag üben" }[id] || "Neue Aufgabe")}</div></section>
+  ${id === "tt" ? "" : todo}
   <section><div class="sh"><h2>Als Nächstes</h2></div><div class="card">${up.length ? up.map(o => `<button class="row flat tap" data-a="open" data-k="${esc(o.key)}"><span class="t"><b class="b ell">${esc(nameOf(o))}</b><span class="mut sm num">${o.date === t ? "Heute" : o.date === add(t, 1) ? "Morgen" : dk(o.date)}</span></span><span class="r">${hm(o.dur)}</span></button>`).join("") : `<div class="empty">In den nächsten zwei Wochen ist nichts geplant.</div>`}</div></section></main>`;
 };
 const taskRow = (x, p) => (p = typeof p === "string" ? p : "",  `<div class="row flat ${x.done ? "done" : ""} ${just === x.id ? "just" : ""}"><span class="t"><b style="font-weight:450;overflow-wrap:anywhere;${x.done ? "text-decoration:line-through" : ""}">${esc(x.text)}</b></span>${x.done ? `<button class="mut" data-a="${p ? "stepDel" : "taskDel"}" data-p="${p}" data-id="${x.id}" aria-label="Aufgabe löschen" style="width:40px;height:44px;display:grid;place-items:center">${ic(I.trash)}</button>` : ""}<button class="chk" data-a="${p ? "stepTick" : "task"}" data-p="${p}" data-id="${x.id}" aria-pressed="${!!x.done}" aria-label="Aufgabe erledigt"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button></div>`);
@@ -578,8 +653,8 @@ const shOpen = () => {
   return `<div style="display:flex;gap:14px;align-items:center">${ico(o.area)}<div style="flex:1"><h2 style="overflow-wrap:anywhere">${esc(nameOf(o))}</h2></div></div>
   <div class="card" style="margin-top:18px">${[["Tag", o.date === today() ? "Heute" : dk(o.date)], ...(o.log?.real ? [["Gestartet", o.log.start + " Uhr"]] : []), ...(o.free ? [] : [["Geplant", hm(o.dur)]])].map(([l, v]) => `<div class="row flat"><span class="t mut">${l}</span><span class="r num">${v}</span></div>`).join("")}</div>
   ${o.note ? `<p style="margin:16px 2px 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.note)}</p>` : ""}
-  ${o.log ? `<div class="f"><span class="lb">Tatsächliche Dauer</span>${step("logmin", 0, hm(o.log.min), 5)}</div>${o.log.pz ? `<p class="mut sm" style="margin:10px 2px 0">Dazu ${hm(o.log.pz)} Pause</p>` : ""}${rateBox(o.log)}` : ""}
-  ${tk.length && !o.log ? `<div class="f"><span class="lb">Offene Aufgaben</span><div class="card">${tk.map(taskRow).join("")}</div></div>` : ""}
+  ${o.log ? `<div class="f"><span class="lb">Tatsächliche Dauer</span>${step("logmin", 0, hm(o.log.min), 5)}</div>${o.log.pz ? `<p class="mut sm" style="margin:10px 2px 0">Dazu ${hm(o.log.pz)} Pause</p>` : ""}${rateBox(o.log)}${o.area === "tt" ? noteRow(o.log) : ""}` : ""}
+  ${tk.length && !o.log ? `<div class="f"><span class="lb">${o.area === "tt" ? "Das willst du üben" : "Offene Aufgaben"}</span><div class="card">${tk.map(taskRow).join("")}</div></div>` : ""}
   ${o.free ? `<button class="btn" data-a="close">Fertig</button><button class="btn x" data-a="logDel" data-id="${o.log.id}">Eintrag löschen</button>` : `
   ${o.log ? `<button class="btn q" style="margin-top:24px" data-a="tick" data-k="${esc(o.key)}">Doch nicht erledigt</button>` : `<div class="${o.date === today() ? "pair" : ""}">${o.date === today() ? `<button class="btn" data-a="${run ? "timerOpen" : "start"}" data-k="${esc(o.key)}">${ic(I.play)}${run ? "Zum Timer" : "Starten"}</button>` : ""}<button class="btn ${o.date === today() ? "q" : ""}" ${o.date === today() ? 'style="margin-top:24px"' : ""} data-a="${fut ? "edit" : "tick"}" data-k="${esc(o.key)}">${fut ? "Bearbeiten" : ic(I.tick) + "Erledigt"}</button></div>`}
   ${fut && !o.log ? "" : `<button class="btn q" data-a="edit" data-k="${esc(o.key)}">Bearbeiten</button>`}<button class="btn x" data-a="skip" data-k="${esc(o.key)}">${S.plan.find(p => p.id === o.pid)?.date ? "Löschen" : "An diesem Tag ausfallen lassen"}</button>`}`;
@@ -672,7 +747,7 @@ const hideT = () => { const e = $("timer"); e.style.transition = ""; e.getBoundi
 const showFin = x => {
   const e = $("timer"), l = S.log.find(q => q.id === x.id), a = ar(l.area), r0 = e.querySelector(".ring")?.getBoundingClientRect(), off = parseFloat(getComputedStyle($("rg") || e).strokeDashoffset) || 0, all = l.date === today() && occ(l.date).every(o => o.log);
   fin = x; e.classList.remove("paused"); e.classList.add("fn"); e.scrollTop = 0;
-  const mq = S.metrics.filter(q => q.area === l.area).map(q => `<button data-a="metOpen" data-id="${q.id}">${ic(I.plus)}${esc(q.name)}</button>`).concat(l.area === "kraft" ? S.lifts.map(q => `<button data-a="liftOpen" data-id="${q.id}">${ic(I.plus)}${esc(q.name)}</button>`) : []).slice(0, 3);
+  const mq = S.metrics.filter(q => q.area === l.area).map(q => `<button data-a="metOpen" data-id="${q.id}">${ic(I.plus)}${esc(q.name)}</button>`).concat(l.area === "kraft" ? S.lifts.map(q => `<button data-a="liftOpen" data-id="${q.id}">${ic(I.plus)}${esc(q.name)}</button>`) : []).slice(0, 3); if (l.area === "tt") mq.splice(0, 9, `<button data-a="noteNew" data-id="${l.id}">${ic(I.plus)}Was lief gut?</button>`, `<button data-a="ttCalc">${ic(I.plus)}TTR-Rechner</button>`);
   const info = [x.plan ? "Geplant " + hm(x.plan) : "", x.pz ? hm(x.pz) + " Pause" : ""].filter(Boolean).join(" · ");
   e.innerHTML = `<div style="width:100%"><button data-a="finBack" class="mut" style="display:flex;align-items:center;gap:4px;min-height:44px;margin-left:-6px">${ic(I.left)}Timer fortsetzen</button></div>
   <div class="fh"><div class="ring fr"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94"/><circle class="fc" cx="100" cy="100" r="94" pathLength="1" stroke-dasharray="1"/></svg><div><svg class="ft" viewBox="0 0 24 24"><path pathLength="1" d="M5.5 12.5l4.2 4.2L18.5 8"/></svg></div></div>
@@ -714,7 +789,7 @@ const icsText = () => {
 };
 $("file").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (d.v !== 1 || (d.sf && !Array.isArray(d.sf.weekly)) || (d.metrics && !Array.isArray(d.metrics)) || !Array.isArray(d.plan) || !Array.isArray(d.log)) throw 0; ask("Sicherung laden?", "Deine aktuellen Daten werden durch die Datei ersetzt.", "Ersetzen", () => { S = Object.assign(blank(), d, { ready: true }); $("ob").hidden = true; save(); render(true); lay(); toast("Sicherung geladen"); }); }
+  try { const d = JSON.parse(await f.text()); if (d.v !== 1 || (d.sf && !Array.isArray(d.sf.weekly)) || ["metrics", "sess", "games"].some(k => d[k] && !Array.isArray(d[k])) || !Array.isArray(d.plan) || !Array.isArray(d.log)) throw 0; ask("Sicherung laden?", "Deine aktuellen Daten werden durch die Datei ersetzt.", "Ersetzen", () => { S = Object.assign(blank(), d, { ready: true }); $("ob").hidden = true; save(); render(true); lay(); toast("Sicherung geladen"); }); }
   catch (x) { toast("Das ist keine Rise-Sicherung."); }
 };
 
@@ -739,6 +814,8 @@ const demo = () => {
   S.lifts = [["Bankdrücken", 60, .85], ["Kniebeuge", 80, 1.3], ["Klimmzüge mit Gewicht", 5, .6]].map(([name, kg, up], i) => ({ id: "l" + i, name, sets: Array.from({ length: 14 }, (_, j) => ({ id: "s" + i + j, date: add(t, -(13 - j) * 7 - 2), kg: Math.round((kg + up * j + (R() - .5) * 2) / 1.25) * 1.25, reps: 5 + Math.round(R() * 1.4) })) }));
   const mk = (area, i, n, every, f, goal = null) => { const [name, unit, step, dr, daily] = TM[area][i]; S.metrics.push({ id: "m" + area + i, area, name, unit, step, dir: dr, daily: !!daily, goal, vals: Array.from({ length: n }, (_, j) => { const d = add(t, -(n - 1 - j) * every - (every > 1 ? 3 : 1)); return { id: "q" + area + i + j, date: d, v: Math.round(f(j / (n - 1), d) / step) * step }; }).map(x => ({ ...x, v: Math.round(x.v * 100) / 100 })) }); };
   mk("me", 0, 45, 1, (k, d) => 7.2 + ((avgE(rated(d, d)) ?? 3.7) - 3.7) * .7 + (R() - .5) * .9); mk("ath", 0, 9, 9, k => 4.62 - .2 * k + (R() - .5) * .04, 4.35); mk("tt", 0, 8, 12, k => 1410 + 62 * k + (R() - .5) * 16); mk("abi", 0, 6, 14, k => 8 + 3.4 * k + (R() - .5) * 1.5, 13); mk("sf", 0, 10, 7, k => 20 + 110 * k * k + R() * 4);
+  S.tt.age = "u21"; [[-52, [[1395, 1], [1478, 0], [1420, 1]]], [-31, [[1510, 1], [1402, 1], [1466, 0], [1450, 1]]], [-17, [[1390, 1], [1535, 0]]], [-5, [[1488, 1], [1440, 1], [1560, 0]]]].forEach(([n, l], i) => { const own = [1428, 1441, 1452, 1463][i]; S.games.push({ id: "y" + i, date: add(t, n), own, k: 20, diff: Math.round(l.reduce((z, [a, w]) => z + 20 * (w - chance(own, a)), 0)), list: l.map(([a, w]) => ({ t: a, w })) }); });
+  [[-50, [0, 4], [7], ""], [-41, [2], [1, 7], ""], [-34, [0, 2], [3], ""], [-27, [2, 7], [1], ""], [-20, [0, 8], [3, 1], ""], [-13, [0, 2, 7], [3], "Gegen lange Noppen ruhiger bleiben."], [-6, [0, 4], [3], ""]].forEach(([n, g, w, memo], i) => S.sess.push({ id: "z" + i, date: add(t, n), good: g.map(k => TQ[k]), work: w.map(k => TQ[k]), memo }));
   S.exams = [{ id: "x1", name: "Beispielprüfung", date: add(t, 62) }];
   const m0 = mon(t); S.sf.weekly = [["Video posten", 3, true], ["Auf Kommentare antworten", 3], ["Neue Videoideen sammeln", 1], ["Zahlen ansehen", 1]].map(([text, n, vid], i) => ({ id: "w" + i, text, n, vid: !!vid, from: add(m0, -70) }));
   for (let i = 10; i >= 1; i--) { const a = add(m0, -7 * i); [1, 3, 5].forEach((d, j) => { if (R() < .95 - i * .05) S.sf.videos.push({ id: "v" + i + j, title: "Beispielvideo " + (S.sf.videos.length + 1), stage: 3, date: add(a, d), plat: j ? ["Instagram", "TikTok"] : ["YouTube"], note: "" }); if (R() < .98 - i * .04) S.sf.wlog.push({ id: "k" + i + j, w: "w1", date: add(a, d) }); }); ["w2", "w3"].forEach(w => { if (R() < .98 - i * .05) S.sf.wlog.push({ id: "k" + i + w, w, date: add(a, 4) }); }); }
@@ -760,7 +837,7 @@ const doStep = (f, d) => {
   reSheet();
 };
 const X = {
-  ...XS, ...XM,
+  ...XS, ...XM, ...XT,
   beat: () => document.querySelectorAll("#view .mark,#ob .mark").forEach(m => { m.classList.remove("beat"); m.getBoundingClientRect(); m.classList.add("beat"); }),
   tab: d => { if (tab === d.v) { if (tab === "home" && day !== today()) { day = today(); render(); } return scrollTo({ top: 0, behavior: "smooth" }); } { const q = ["home", "stat", "sf", "more"]; dir = Math.sign(q.indexOf(d.v) - q.indexOf(tab)); } tab = d.v; day = today(); scrollTo(0, 0); render(true); },
   hr: d => { hr = d.v; render(); drawHero(true); }, sr: d => { sr = d.v; render(); },
@@ -804,14 +881,15 @@ const X = {
     const t = S.timer; if (!t) return; const at = Date.now(), m = Math.max(1, Math.round(el() / 60)), pz = Math.round((t.off + (t.pause ? at - t.pause : 0)) / 6e4), o = t.key && byKey(t.key), prev = JSON.stringify(S), held = heroL;
     try { wl?.release(); } catch (e) { } let id = uid(); hap();
     act(null, () => { S.timer = null; if (o && o.log) { id = o.log.id; o.log.min += m; if (pz) o.log.pz = (o.log.pz || 0) + pz; } else S.log.push({ id, ...(o ? { ref: o.key } : {}), area: t.area, title: t.title, date: t.date, start: t.start, real: true, min: m, ...(pz ? { pz } : {}) }); });
+    { const n = t.note && S.sess.find(x => x.id === t.note); if (n) { n.l = id; save(); } }
     showFin({ id, m, pz, at, prev, held, key: o && o.key, plan: t.dur });
   },
   finDone: () => { const f = fin; fin = null; clearTimeout(rt); rt = 0; hideT(); just = f.key; late = 260; if (f.held) heroL = f.held; render(); late = 0; just = null; },
-  finBack: () => { const f = fin, { metrics, lifts } = S; clearTimeout(rt); rt = 0; S = Object.assign(JSON.parse(f.prev), { metrics, lifts }); if (!S.timer.pause) S.timer.off += Date.now() - f.at; save(); render(); showT(); },
+  finBack: () => { const f = fin, { metrics, lifts, sess, games, tt, tasks } = S; clearTimeout(rt); rt = 0; S = Object.assign(JSON.parse(f.prev), { metrics, lifts, sess, games, tt, tasks }); { const n = sess.find(x => x.l === f.id); if (n) S.timer.note = n.id; } if (!S.timer.pause) S.timer.off += Date.now() - f.at; save(); render(); showT(); },
   eff: d => setEff(d.id, +d.n), rateDone: () => { const q = rq; closeSheet(); rq = q; if (q.length) rqt = setTimeout(nextRate, 420); },
   timerDrop: () => { hideT(); act("Timer verworfen", () => { S.timer = null; }); },
   ics: async () => { if (await give("rise.ics", "text/calendar", icsText())) toast("Kalenderdatei erstellt"); }, backup: async () => { if (await give("rise-" + today() + ".json", "application/json", JSON.stringify(S))) toast("Sicherung erstellt"); }, restore: () => $("file").click(),
-  wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Messwerte, Kraftwerte und alles aus ScriptForge sind danach weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
+  wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Messwerte, Kraftwerte, Tischtennis-Notizen und alles aus ScriptForge sind danach weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
   askYes: () => { const f = F.fn; closeSheet(); f(); },
   endDemo: () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); },
   demo: () => { demo(); save(); $("ob").hidden = true; lay(); render(true); }, obNext: () => { obStep = 1; ob(); $("ob").scrollTop = 0; },
@@ -828,7 +906,7 @@ document.addEventListener("pointermove", e => { if (!e.buttons && e.pointerType 
   const end = e => { if (x0 == null) return; x0 = null; if (!on) return; p.style.transition = v.style.transition = ""; p.getBoundingClientRect(); p.style.transform = v.style.transform = v.style.opacity = ""; if (e.type === "touchend" && (dx > innerWidth * .35 || dx / Math.max(1, e.timeStamp - t0) > .5)) X.pop(); };
   p.addEventListener("touchend", end); p.addEventListener("touchcancel", end); }
 document.addEventListener("click", e => { const t = e.target.closest("[data-a]"); if (t && X[t.dataset.a]) { if (HAP.has(t.dataset.a)) hap(); X[t.dataset.a](t.dataset); } });
-document.addEventListener("input", e => { const d = e.target.dataset; if (d.f) F[d.f] = e.target.value; });
+document.addEventListener("input", e => { const d = e.target.dataset; if (d.f) F[d.f] = e.target.value; if (d.o) { if (d.o === "own") S.tt.own = e.target.value; else S.tt.draft[+d.o].t = e.target.value; save(); ttOut(); } });
 document.addEventListener("submit", e => { e.preventDefault(); const f = e.target, v = f.querySelector("input").value.trim(), id = f.dataset.id, box = f.closest("#push,#view").id; if (!v) return; act(null, () => { if (f.dataset.s === "step") S.sf.projects.find(p => p.id === id).steps.push({ id: uid(), text: v }); else S.tasks.push({ id: uid(), area: id, text: v }); }); $(box).querySelector("form.add input")?.focus(); });
 document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("timer").classList.contains("on") && !(fin && sheetFn)) fin ? X.finDone() : hideT(); else if (sheetFn) closeSheet(); else if (pushed) X.pop(); });
 document.addEventListener("touchstart", () => { }, { passive: true });
