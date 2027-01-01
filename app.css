@@ -268,3 +268,5 @@ th,td{text-align:right;padding:8px 6px;border-top:1px solid var(--line);white-sp
 .tq{padding:14px 16px;margin-bottom:10px}.tl{display:flex;gap:16px;margin-bottom:8px;font-size:13px}.tl i{display:inline-block;width:9px;height:9px;border-radius:3px;background:#5A5A62;margin-right:6px}.tq .on{background:var(--ok)!important}
 .tr{display:grid;grid-template-columns:92px 1fr 40px;align-items:center;gap:10px;min-height:32px;font-size:15px}.tr em{display:flex;gap:2px;height:8px}.tr em i{border-radius:3px;background:#5A5A62;transform-origin:left}.tr .num{text-align:right;font-size:13px}
 .nt{align-items:center;padding-block:12px}.nt .t>span{display:block;overflow-wrap:anywhere}
+/* Platz der Diagramme bleibt beim Neuzeichnen frei, sonst springt die Seite */
+.cols{min-height:176px}#tp2{min-height:196px}#push,#view{overflow-anchor:none}

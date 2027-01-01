@@ -421,7 +421,34 @@ const shNote = () => `<h2>Wie lief es?</h2><p class="mut sm">${F.date === today(
   <button class="btn" data-a="noteSave">Speichern</button>${F.id ? `<button class="btn x" data-a="noteDel">Notiz löschen</button>` : ""}`;
 const nTxt = n => [n.good.length ? `<span class="up">Gut</span> ${esc(n.good.join(", "))}` : "", n.work.length ? `<span style="color:var(--ink)">Üben</span> ${esc(n.work.join(", "))}` : "", n.memo ? esc(n.memo.length > 90 ? n.memo.slice(0, 88) + "…" : n.memo) : ""].filter(Boolean).map(x => `<span class="mut sm">${x}</span>`).join("");
 const noteRow = l => { const n = S.sess.find(x => x.l === l.id); return `<div class="card" style="margin-top:22px"><button class="row tap" data-a="noteNew" data-id="${l.id}"><span class="ico">${ic(I.edit || I.plus)}</span><span class="t"><b class="b">${n ? "Notiz" : "Was lief gut, was willst du üben?"}</b>${n ? nTxt(n) : ""}</span>${ic(I.right, "chev")}</button></div>`; };
-const ttCard = () => { const q = ttrM(), v = q ? q.vals : [], l = v[v.length - 1]; return `<section>${l ? `<div class="tiles">${tile(`data-a="metOpen" data-id="${q.id}"`, "TTR-Wert", nf(l.v), v.length > 1 ? `${diff(q, l.v - v[0].v)} seit ${dm(v[0].date)}${q.goal ? `, Ziel ${nf(q.goal)}` : ""}` : `Stand ${dm(l.date)}`, sl(v.slice(-30).map(x => x.v)), "w")}</div>` : `<div class="card"><div class="empty"><b>Wo stehst du gerade?</b>Trag deinen jetzigen TTR ein. Ab dann siehst du hier jeden Schritt nach oben.</div></div>`}<div class="pair tp"><button class="btn ${l ? "q" : ""}" data-a="ttrNew">${l ? "Neuer Stand" : "TTR eintragen"}</button><button class="btn q" data-a="ttCalc">Rechner</button></div></section>`; };
+let ttR = "A", ttSel = null, ttAn = false;
+/* Werte im gewählten Zeitraum, mindestens die letzten zwei */
+const ttV = () => { const v = ttrM()?.vals || [], n = { M: 92, J: 365 }[ttR]; if (!n) return v; const w = v.filter(x => x.date >= add(today(), -n)); return w.length > 1 ? w : v.slice(-2); };
+const ttCard = () => {
+  const q = ttrM(), v = q ? q.vals : [], l = v[v.length - 1];
+  return `<section><div class="sh"><h2>TTR</h2>${l ? `<button data-a="${q.goal ? "metOpen" : "ttGoal"}" data-id="${q.id}">${q.goal ? "Alle Werte" : "Ziel setzen"}</button>` : ""}</div>${l ? `<div><div class="mut sm" id="tl"></div><div class="big" id="tv"></div><div class="sm mut" id="tu"></div><div class="cols" id="tp2"></div>${gap(v[0].date, today()) > 92 && v.length > 2 ? seg("ttRng", ttR, [["M", "3 Monate"], ["J", "1 Jahr"], ["A", "Alles"]], "rng") : ""}</div>` : `<div class="card"><div class="empty"><b>Wo stehst du gerade?</b>Trag deinen jetzigen TTR ein. Ab dann siehst du hier jeden Schritt nach oben.</div></div>`}<div class="pair tp"><button class="btn ${l ? "q" : ""}" data-a="ttrNew">${l ? "Neuer Stand" : "TTR eintragen"}</button><button class="btn q" data-a="ttCalc">Rechner</button></div></section>`;
+};
+const drawTtr = () => {
+  const el = $("tp2"), q = ttrM(); if (!el || !q || !q.vals.length) return;
+  const v = ttV(), n = v.length, W = el.clientWidth, H = 196, T = 26, B = 160, R = W - 46, g = q.goal, t = today(), on = v.findIndex(x => x.id === ttSel), all = v.map(x => x.v).concat(g ?? []);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max(10, (hi - lo) * .12); lo -= pad; hi += pad;
+  const st = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find(x => (hi - lo) / x <= 4) || 1000, tk = []; for (let k = Math.ceil(lo / st) * st; k <= hi; k += st) tk.push(k);
+  const D = Math.max(gap(v[0].date, t), n > 1 ? 1 : 28), X0 = 6, x = d => X0 + gap(v[0].date, d) / D * (R - X0 - 6), y = z => B - (z - lo) / (hi - lo) * (B - T), P = v.map(o => [x(o.date), y(o.v)]), e = P[n - 1], d = curve(P), end = gap(v[0].date, t) === D;
+  el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="TTR-Verlauf, zuletzt ${nf(v[n - 1].v)}"><defs><linearGradient id="tg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G}" stop-opacity=".2"/><stop offset="1" stop-color="${G}" stop-opacity="0"/></linearGradient></defs>
+  ${tk.map(k => `<path d="M0 ${y(k)}H${R}" stroke="rgba(255,255,255,.07)"/><text x="${W}" y="${y(k) + 4.5}" text-anchor="end">${nf(k)}</text>`).join("")}
+  ${g != null ? `<path d="M0 ${y(g)}H${R}" stroke="#9B9BA2" stroke-width="1.5" stroke-dasharray="6 4"/><text x="0" y="${y(g) - 7}">Ziel ${nf(g)}</text>` : ""}
+  ${end && x(t) - e[0] > 8 ? `<path d="M${e[0]} ${e[1]}H${x(t)}" stroke="#5A5A62" stroke-width="2.2" stroke-linecap="round"/>` : ""}
+  <g id="tw">${n > 1 ? `<path d="${d}L${e[0]},${B}L${P[0][0]},${B}Z" fill="url(#tg1)"/><path d="${d}" fill="none" stroke="${G}" stroke-width="2.2" stroke-linecap="round"/>` : ""}${n < 25 ? P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${G}"/>`).join("") : ""}</g>
+  <path id="th" stroke="rgba(255,255,255,.35)"/><circle id="tk" r="5.5" fill="#fff" stroke="#000" stroke-width="2"/>
+  <text x="0" y="${H - 8}">${dm(v[0].date)}</text>${end && D > 1 ? `<text x="${R}" y="${H - 8}" text-anchor="end">Heute</text>` : ""}</svg>`;
+  let c = on < 0 ? n - 1 : on;
+  const show = () => { const o = v[c], k = q.vals.indexOf(o), pr = q.vals[k - 1], last = k === q.vals.length - 1; $("tk").setAttribute("cx", P[c][0]); $("tk").setAttribute("cy", P[c][1]); $("th").setAttribute("d", n > 1 ? `M${P[c][0]} ${T - 6}V${B}` : "");
+    $("tl").textContent = o.date === t ? "Heute" : dl(o.date); $("tv").textContent = nf(o.v);
+    $("tu").innerHTML = pr ? `${diff(q, o.v - pr.v)} zum Stand davor${last && g != null ? o.v >= g ? ` · <span class="up">Ziel erreicht</span>` : ` · noch ${nf(g - o.v)} bis zum Ziel` : ""}` : q.vals.length > 1 ? "Dein Startwert" : g != null && o.v < g ? `Dein Startwert · noch ${nf(g - o.v)} bis zum Ziel` : "Dein Startwert. Mit dem nächsten Stand wächst hier die Kurve."; };
+  const to = i => { c = Math.max(0, Math.min(n - 1, i)); ttSel = c === n - 1 ? null : v[c].id; show(); }, at = z => { const px = z.clientX - el.getBoundingClientRect().left; let i = 0; P.forEach((p, j) => { if (Math.abs(p[0] - px) < Math.abs(P[i][0] - px)) i = j; }); if (i !== c) to(i); };
+  el.onpointerdown = at; el.onpointermove = z => { if (z.pointerType === "mouse" || z.buttons) at(z); }; el.tabIndex = 0; el.onkeydown = z => { const k = { ArrowLeft: -1, ArrowRight: 1 }[z.key]; if (k) to(c + k); };
+  show(); if (ttAn && n > 1) an($("tw"), [{ clipPath: "inset(-10px 100% -10px -10px)" }, { clipPath: "inset(-10px -10px -10px -10px)" }], { duration: 900 }); ttAn = false;
+};
 const ttMore = () => {
   const m = {}, since = add(today(), -83), key = x => x.trim().toLowerCase(); S.sess.forEach(n => { if (n.date < since) return; [["good", 0], ["work", 1]].forEach(([k, i]) => n[k].forEach(x => { const q = m[key(x)] ||= { x, n: [0, 0] }; q.n[i]++; })); });
   const q = Object.values(m).sort((a, b) => b.n[0] + b.n[1] - a.n[0] - a.n[1]).slice(0, 6), top = Math.max(1, ...q.map(x => x.n[0] + x.n[1])), by = (a, b) => a.date < b.date ? 1 : -1, g = S.games.slice().sort(by), all = g.flatMap(x => x.list), w = all.filter(x => x.w).length, n = S.sess.slice().sort(by);
@@ -431,6 +458,7 @@ const ttMore = () => {
   ${g.length ? `<section><div class="sh"><h2>Spieltage</h2><span class="mut sm">${w}:${all.length - w} gesamt</span></div><div class="card">${g.slice(0, 5).map(x => `<button class="row flat tap" data-a="gameOpen" data-id="${x.id}"><span class="t"><b class="b num">${gRes(x)}</b><span class="mut sm">${dk(x.date)}</span></span><span class="r num ${x.diff > 0 ? "up" : ""}">${sgn(x.diff)}</span></button>`).join("")}</div></section>` : ""}`;
 };
 const XT = {
+  ttRng: d => { ttR = d.v; ttSel = null; ttAn = true; render(); }, ttGoal: d => { F = { mid: d.id }; XM.metEdit(); },
   ttrNew: () => { let id; act(null, () => { id = ttrMake().id; }); XM.metOpen({ id }); },
   ttCalc: () => { const t = S.tt; if (!t.draft.some(g => g.t || g.w != null)) { t.draft = [{ t: "", w: null }]; t.own = ttrL() ? String(Math.round(ttrL())) : t.own; } F = { date: today() }; openSheet(shCalc); },
   ttAge: d => { S.tt.age = d.v; F.cfg = true; save(); reSheet(); }, ttFlag: d => { S.tt[d.v] = !S.tt[d.v]; save(); reSheet(); }, ttCfg: () => { F.cfg = true; reSheet(); $("sb").scrollTo({ top: 0, behavior: "smooth" }); },
@@ -614,12 +642,12 @@ const taskRow = (x, p) => (p = typeof p === "string" ? p : "",  `<div class="row
 const e1 = s => s.reps <= 1 ? s.kg : s.kg * (1 + s.reps / 30);
 const liftDays = l => { const m = {}; l.sets.forEach(s => { const e = e1(s); if (!m[s.date] || e > m[s.date].e) m[s.date] = { ...s, e }; }); return Object.values(m).sort((a, b) => a.date < b.date ? -1 : 1); };
 const spark = (v, c) => { const a = Math.min(...v), b = Math.max(...v), P = v.map((x, i) => [3 + i / (v.length - 1) * 58, 24 - (b > a ? (x - a) / (b - a) : .5) * 20]), e = P[P.length - 1]; return `<svg width="66" height="28" aria-hidden="true"><path d="${curve(P)}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/><circle cx="${e[0]}" cy="${e[1]}" r="3" fill="${c}"/></svg>`; };
-const drawArea = () => { if (!pushed || pushed[0] === "p") return; const id = pushed; cols($("ac"), { b: buckets("12"), ids: [id], goal: goal(id), k: "a" + id, onSel: (x, v, t) => { $("al").textContent = x.a === mon(today()) ? "Diese Woche" : x.t; $("av").innerHTML = big(t); } }); };
+const drawArea = () => { if (!pushed || pushed[0] === "p") return; const id = pushed; if (id === "tt") drawTtr(); cols($("ac"), { b: buckets("12"), ids: [id], goal: goal(id), k: "a" + id, onSel: (x, v, t) => { $("al").textContent = x.a === mon(today()) ? "Diese Woche" : x.t; $("av").innerHTML = big(t); } }); };
 
 /* ---------- Zeichnen ---------- */
 const T = [["home", "Heute", "home"], ["stat", "Fortschritt", "stat"], ["", "Neu", "plus"], ["sf", "ScriptForge", "sf"], ["more", "Mehr", "more"]];
 const render = enter => {
-  const v = $("view"), s1 = enter ? null : snap(v), s2 = pushed ? snap($("push")) : null;
+  const y0 = scrollY, v = $("view"), s1 = enter ? null : snap(v), s2 = pushed ? snap($("push")) : null;
   v.innerHTML = { home: vHome, sf: vSF, stat: vStat, more: vMore }[tab]();
   v.classList.toggle("enter", !!enter); if (enter) { v.style.setProperty("--ex", dir * 26 + "px"); v.style.setProperty("--ey", dir ? "0px" : "12px"); dir = 0; }
   $("tabs").innerHTML = T.map(([k, l, i]) => k ? `<button data-a="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ""}>${ic(I[i])}${l}</button>` : `<button class="fab" data-a="new" aria-label="Neue Einheit"><span>${ic(I.plus)}</span></button>`).join("");
@@ -627,8 +655,9 @@ const render = enter => {
   if (tab === "home") drawHero(enter);
   if (tab === "stat") drawStat(enter);
   if (tab === "sf") drawSF();
+  if (!enter && scrollY !== y0) scrollTo({ top: y0, behavior: "instant" });
   slide(v, true); if (s1) morph(v, s1);
-  if (pushed) { const h = pushed[0] === "p" ? vProj(pushed.slice(2)) : vArea(pushed); if (h) { $("push").innerHTML = h; drawArea(); morph($("push"), s2); } else { pushed = null; $("push").classList.remove("on"); lay(); } }
+  if (pushed) { const h = pushed[0] === "p" ? vProj(pushed.slice(2)) : vArea(pushed); if (h) { const y = $("push").scrollTop; $("push").innerHTML = h; drawArea(); $("push").scrollTop = y; morph($("push"), s2); } else { pushed = null; $("push").classList.remove("on"); lay(); } }
   mini();
 };
 const lay = () => { const s = $("sheet").classList.contains("on"), t = $("timer").classList.contains("on"), o = !$("ob").hidden; document.body.classList.toggle("lock", s || t || o || !!pushed); document.body.classList.toggle("pu", !!pushed); $("root").inert = s || t || o || !!pushed; $("push").inert = s || t || !pushed; $("ob").inert = s; $("sheet").inert = !s || (t && !fin); $("timer").inert = !t || s; document.body.classList.toggle("ov", !!fin); };
@@ -864,7 +893,7 @@ const X = {
   fmode: d => { F.mode = d.v; if (d.v === "log" && F.date > today()) F.date = today(); reSheet(); }, fscope: d => { F.scope = d.v; reSheet(); }, farea: d => { F.area = d.id; reSheet(); },
   frep: d => { F.rep = d.v; if (d.v === "week" && !F.days.length) F.days = [wd(F.date || today())]; reSheet(); }, fday: d => { const i = +d.i; F.days = F.days.includes(i) ? F.days.filter(x => x !== i) : [...F.days, i]; reSheet(); }, fsave: saveF,
   step: d => doStep(d.f, +d.d),
-  area: d => { pushed = d.id; const p = $("push"); p.innerHTML = vArea(pushed); p.scrollTop = 0; p.classList.add("on"); lay(); drawArea(); },
+  area: d => { pushed = d.id; ttSel = null; ttAn = true; const p = $("push"); p.innerHTML = vArea(pushed); p.scrollTop = 0; p.classList.add("on"); lay(); drawArea(); },
   pop: () => { pushed = null; $("push").classList.remove("on"); lay(); render(); },
   task: d => { const x = S.tasks.find(q => q.id === d.id); if (!x.done) just = x.id; act(null, () => { x.done = x.done ? null : today(); }); }, taskDel: d => act("Aufgabe gelöscht", () => { S.tasks = S.tasks.filter(x => x.id !== d.id); }),
   goals: () => openSheet(shGoals), goalsPlan: () => { S.goals = {}; save(); render(); reSheet(); },
