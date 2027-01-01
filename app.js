@@ -54,10 +54,10 @@ const mark = (c = "") => `<svg class="mark ${c}" viewBox="116 122 280 268" aria-
 
 /* ---------- Daten ---------- */
 const DEMO = !!document.querySelector('meta[name="takt-demo"]');
-const KEY = DEMO ? "takt-demo-6" : "takt-1";
-const blank = () => ({ v: 1, ready: false, demo: false, plan: [], ov: {}, log: [], goals: {}, exams: [], tasks: [], lifts: [], metrics: [], sess: [], games: [], tt: { age: null, few: false, pause: false, own: "", draft: [] }, timer: null, sf: { weekly: [], wlog: [], videos: [], projects: [], wins: [] } });
+const KEY = DEMO ? "takt-demo-7" : "takt-1";
+const blank = () => ({ v: 1, ready: false, demo: false, plan: [], ov: {}, log: [], goals: {}, exams: [], tasks: [], lifts: [], metrics: [], sess: [], games: [], tt: { age: null, few: false, pause: false, own: "", draft: [] }, timer: null, sf: { weekly: [], wlog: [], videos: [], projects: [], wins: [], money: [] } });
 let S = blank(), refs = new Map(), broken = false;
-const index = () => { refs = new Map(S.log.filter(l => l.ref).map(l => [l.ref, l])); };
+const index = () => { S.sf.money ||= []; refs = new Map(S.log.filter(l => l.ref).map(l => [l.ref, l])); };
 const save = () => {
   index();
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -524,6 +524,50 @@ const wSum = m => wActive(m).reduce((q, w) => ({ d: q.d + Math.min(w.n, wCount(w
 const wStreak = () => { let n = 0, m = mon(today()), q = wSum(m); if (q.n && q.d === q.n) n++; for (m = add(m, -7); (q = wSum(m)).n && q.d === q.n; m = add(m, -7)) n++; return n; };
 const parts = (d, n) => `<span class="parts">${Array.from({ length: n }, (_, i) => `<i class="${i < d ? "on" : ""}"></i>`).join("")}</span>`;
 const TIP = [["Video posten", 3, true], ["Auf Kommentare antworten", 3], ["Neue Videoideen sammeln", 1], ["Zahlen ansehen", 1], ["Nächste Woche planen", 1]];
+/* ---------- Geld: Beträge in Cent, Monatliches wird bis heute ausgerechnet ---------- */
+let moSel = {}, moAll = false;
+const eur = c => (c / 100).toLocaleString("de-DE", c % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }), eurS = c => (c > 0 ? "+" : c < 0 ? "−" : "") + eur(Math.abs(c));
+const cent = x => { let t = String(x ?? "").replace(/[\s€]/g, ""); if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); return /^\d{1,8}(\.\d{1,2})?$/.test(t) && +t > 0 ? Math.round(t * 100) : null; };
+const moDays = e => {
+  const t = today(); if (!e.rep) return e.date <= t ? [e.date] : []; const end = e.to && e.to < t ? e.to : t, [y, m, d] = e.date.split("-").map(Number), out = [];
+  for (let i = 0; i < 600; i++) { const q = m - 1 + i, Y = y + Math.floor(q / 12), M = q % 12, D = Math.min(d, new Date(Y, M + 1, 0).getDate()), s = `${Y}-${String(M + 1).padStart(2, "0")}-${String(D).padStart(2, "0")}`; if (s > end) break; out.push(s); }
+  return out;
+};
+const moL = type => S.sf.money.filter(e => e.type === type).flatMap(e => moDays(e).map(d => [d, e.amt])).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0), moSum = (l, a = "", b = "9") => l.reduce((n, x) => n + (x[0] >= a && x[0] <= b ? x[1] : 0), 0);
+const moV = () => {
+  const a = moSum(moL("in")), b = moSum(moL("out")), l = S.sf.money.slice().sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : 0);
+  const box = (k, t) => `<section><h2 style="margin-bottom:10px">${t}</h2><div class="mut sm" id="${k}l"></div><div class="big" id="${k}v"></div><div class="mut sm" id="${k}u"></div><div class="cols" id="${k}c"></div></section>`;
+  return `<div style="margin-top:26px">${l.length ? `<div class="mut sm">Bilanz bis heute</div><div class="big">${eurS(a - b)}<i>€</i></div><div class="sm mut">${a >= b ? `<span class="up">Deine Ausgaben sind wieder drin</span>` : `Noch ${eur(b - a)} € bis deine Ausgaben wieder drin sind`}</div>` : `<div class="card"><div class="empty"><b>Was kostet ScriptForge, was bringt es ein?</b>Trag Ausgaben und Einnahmen ein. Rise zeigt dir beides als Kurve.</div></div>`}<div class="pair tp"><button class="btn q" data-a="moNew" data-v="in">${ic(I.plus)}Einnahme</button><button class="btn q" data-a="moNew" data-v="out">${ic(I.plus)}Ausgabe</button></div></div>
+  ${l.length ? `${box("gi", "Verdient")}${box("go", "Ausgegeben")}<section><div class="sh"><h2>Einträge</h2></div><div class="card">${l.slice(0, moAll ? 999 : 6).map(e => { const n = moDays(e).length; return `<button class="row flat tap" data-a="moEdit" data-id="${e.id}"><span class="t"><b class="b ell">${esc(e.text || (e.type === "in" ? "Einnahme" : "Ausgabe"))}</b><span class="mut sm">${e.rep ? `Jeden Monat seit ${dm(e.date)} ${e.date.slice(0, 4)}${e.to ? ", beendet" : ""}` : dm(e.date) + " " + e.date.slice(0, 4)}</span></span><span class="r num ${e.type === "in" ? "up" : ""}">${e.type === "in" ? "+" : "−"}${eur(e.amt * (e.rep ? n : 1))} €${e.rep ? `<small>${n} × ${eur(e.amt)} €</small>` : ""}</span></button>`; }).join("")}</div>${l.length > 6 && !moAll ? `<button class="btn x" data-a="moAll">Alle ${l.length} anzeigen</button>` : ""}</section>` : ""}`;
+};
+const drawMo = () => {
+  if (!$("gic")) return; const t = today(), L = { gi: moL("in"), go: moL("out") }, first = [...L.gi, ...L.go].reduce((q, x) => x[0] < q ? x[0] : q, t), x0 = [add(first, -1), add(t, -27)].sort()[0], D = gap(x0, t);
+  for (const k of ["gi", "go"]) {
+    const l = L[k], el = $(k + "c"), W = el.clientWidth, H = 176, T = 14, B = 144, R = W - 58, col = k === "gi" ? G : "#C4C4CB", tot = moSum(l), top = Math.max(1000, tot), st = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3, 2e3, 2500, 5e3, 1e4, 2e4, 25e3, 5e4, 1e5, 1e6, 1e7].find(q => top / 100 / q <= 3.2) * 100;
+    const x = d => gap(x0, d) / D * (R - 7), y = c => B - c / top * (B - T), at = d => moSum(l, "", d), P = [[x(x0), y(0)]], days = [...new Set(l.map(q => q[0]))];
+    days.forEach(d => { const p = add(d, -1); if (x(p) > P[P.length - 1][0] + .01) P.push([x(p), y(at(p))]); P.push([x(d), y(at(d))]); }); if (P[P.length - 1][0] < x(t) - .01) P.push([x(t), y(tot)]);
+    const line = "M" + P.map(p => p.map(v => v.toFixed(1)).join(" ")).join("L"), tk = []; for (let q = 0; q <= top; q += st) tk.push(q);
+    el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${k === "gi" ? "Verdient" : "Ausgegeben"} bis heute: ${eur(tot)} Euro"><defs><linearGradient id="${k}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".2"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>${tk.map(q => `<path d="M0 ${y(q)}H${R}" stroke="rgba(255,255,255,${q ? .07 : .12})"/><text x="${W}" y="${y(q) + 4.5}" text-anchor="end">${nf(q / 100)} €</text>`).join("")}<g id="${k}w"><path d="${line}L${x(t)} ${B}L0 ${B}Z" fill="url(#${k}g)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g><path id="${k}h" stroke="rgba(255,255,255,.35)"/><circle id="${k}k" r="5.5" fill="#fff" stroke="#000" stroke-width="2"/><text x="0" y="${H - 6}">${dm(x0)}${x0.slice(0, 4) !== t.slice(0, 4) ? " " + x0.slice(0, 4) : ""}</text><text x="${R}" y="${H - 6}" text-anchor="end">Heute</text></svg>`;
+    const m = t.slice(0, 7), show = () => { const d = moSel[k] || t, mo = d.slice(0, 7), v = moSum(l, mo + "-00", mo + "-99"); $(k + "k").setAttribute("cx", x(d)); $(k + "k").setAttribute("cy", y(at(d))); $(k + "h").setAttribute("d", moSel[k] ? `M${x(d)} ${T - 6}V${B}` : ""); $(k + "l").textContent = d === t ? "Bis heute" : `Bis ${dm(d)} ${d.slice(0, 4)}`; $(k + "v").innerHTML = eur(at(d)) + "<i>€</i>"; $(k + "u").textContent = l.length ? `${eur(v)} € ${mo === m ? "diesen Monat" : "im " + MO[+mo.slice(5) - 1]}` : "Noch nichts eingetragen"; };
+    const go = n => { n = Math.max(0, Math.min(D, n)); moSel[k] = n === D ? null : add(x0, n); show(); }, mv = e => go(Math.round((e.clientX - el.getBoundingClientRect().left) / (R - 7) * D));
+    el.onpointerdown = mv; el.onpointermove = e => { if (e.pointerType === "mouse" || e.buttons) mv(e); }; el.onpointerleave = e => { if (e.pointerType === "mouse") go(D); }; el.tabIndex = 0; el.onkeydown = e => { const q = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (q) go(gap(x0, moSel[k] || t) + q); }; show();
+    if ($("view").classList.contains("enter")) an($(k + "w"), [{ clipPath: "inset(-10px 100% -10px -10px)" }, { clipPath: "inset(-10px -10px -10px -10px)" }], { duration: 900 });
+  }
+};
+const shMo = () => `<h2>${F.id ? "Eintrag" : F.type === "in" ? "Neue Einnahme" : "Neue Ausgabe"}</h2><div class="f">${seg("moType", F.type, [["in", "Einnahme"], ["out", "Ausgabe"]])}</div>
+  <div class="f"><label for="ma">Betrag in Euro</label><input class="in" id="ma" data-f="amt" inputmode="decimal" autocomplete="off" maxlength="14" value="${esc(F.amt)}" placeholder="0,00"></div>
+  <div class="f"><label for="mt">Wofür?</label><input class="in" id="mt" data-f="text" autocomplete="off" maxlength="80" value="${esc(F.text)}" placeholder="${F.type === "in" ? "Zum Beispiel: Abo verkauft" : "Zum Beispiel: Server, Domain, Werbung"}"></div>
+  <div class="f"><span class="lb">Wie oft?</span>${seg("moRep", F.rep ? "1" : "0", [["0", "Einmal"], ["1", "Jeden Monat"]])}</div>
+  <div class="f"><label for="mw">${F.rep ? "Zum ersten Mal am" : "Tag"}</label><input class="in" id="mw" type="date" data-f="date" value="${F.date}" max="${today()}"></div>
+  ${F.rep ? `<p class="mut sm" style="margin:12px 4px 0">${F.to ? `Beendet am ${dm(F.to)} ${F.to.slice(0, 4)}.` : F.id ? "Hat sich der Preis geändert? Beende den Eintrag und leg einen neuen an." : "Rise zählt den Betrag jeden Monat von selbst dazu."}</p>` : ""}
+  <button class="btn" data-a="moSave">Speichern</button>${F.id && F.rep ? `<button class="btn q" data-a="moEnd">${F.to ? "Wieder fortsetzen" : "Ab heute beenden"}</button>` : ""}${F.id ? `<button class="btn x" data-a="moDel">Löschen</button>` : ""}`;
+const XG = {
+  moNew: d => { F = { type: d.v, amt: "", text: "", date: today(), rep: false, to: null }; openSheet(shMo); }, moEdit: d => { const e = S.sf.money.find(x => x.id === d.id); F = { ...e, amt: eur(e.amt).replace(/\./g, "") }; openSheet(shMo); },
+  moType: d => { F.type = d.v; reSheet(); }, moRep: d => { F.rep = d.v === "1"; if (!F.rep) F.to = null; reSheet(); }, moAll: () => { moAll = true; render(); },
+  moSave: () => { const amt = cent(F.amt), { type, date, rep, to } = F, id = F.id || uid(), neu = !F.id; if (!amt) return toast("Trag noch einen Betrag ein, zum Beispiel 12,50."); if (!date || date > today()) return toast("Wähl noch einen Tag bis heute."); hap(); moSel = {}; const e = { id, type, amt, text: F.text.trim(), date, rep: !!rep, to: rep && to && to >= date ? to : null }; closeSheet(); act(neu ? type === "in" ? "Einnahme eingetragen" : "Ausgabe eingetragen" : "Gespeichert", () => { S.sf.money = S.sf.money.filter(x => x.id !== id).concat(e); }); },
+  moEnd: () => { const id = F.id, to = F.to ? null : today(); closeSheet(); act(to ? "Beendet" : "Läuft wieder", () => { S.sf.money.find(x => x.id === id).to = to; }); },
+  moDel: () => { const id = F.id; closeSheet(); moSel = {}; act("Eintrag gelöscht", () => { S.sf.money = S.sf.money.filter(x => x.id !== id); }); }
+};
 const vSF = () => {
   const m = mon(today()), sf = S.sf; let h = "";
   if (sfv === "w") {
@@ -545,14 +589,15 @@ const vSF = () => {
     <section><div class="sh"><h2>Einzelne Aufgaben</h2></div><div class="card">${tk.filter(x => !x.done).concat(tk.filter(x => x.done).slice(-3).reverse()).map(taskRow).join("")}${addForm("task", "sf", "Zum Beispiel: Exportfehler beheben")}</div></section>
     ${dn.length ? `<section><div class="sh"><h2>Abgeschlossen</h2></div><div class="card">${dn.map(p => `<button class="row flat tap" data-a="projOpen" data-id="${p.id}"><span class="t"><b class="b ell mut">${esc(p.name)}</b></span><span class="mut sm">${dm(p.done)}</span></button>`).join("")}</div></section>` : ""}`;
   }
+  if (sfv === "g") h = moV();
   if (sfv === "e") {
     const w = sf.wins.slice().sort((a, b) => a.date < b.date ? 1 : -1);
     h = `<section style="margin-top:26px"><div class="sh"><h2>${w.length ? w.length + (w.length === 1 ? " Erfolg" : " Erfolge") : "Erfolge"}</h2><button data-a="win">Neu</button></div><div class="wins">${w.map(x => `<button data-a="win" data-id="${x.id}"><b class="b">${esc(x.text)}</b><span class="mut sm">${dm(x.date)} ${x.date.slice(0, 4)}</span></button>`).join("")}</div>${w.length ? "" : `<div class="card"><div class="empty"><b>Halte fest, was geklappt hat</b>Der erste Nutzer, ein starkes Video, ein fertiges Feature. Abgeschlossene Projekte landen von selbst hier.</div></div>`}</section>`;
   }
-  return `<div class="head" style="margin-bottom:20px"><h1>ScriptForge</h1></div>${seg("sfv", sfv, [["w", "Woche"], ["v", "Videos"], ["p", "Projekte"], ["e", "Erfolge"]])}${h}`;
+  return `<div class="head" style="margin-bottom:20px"><h1>ScriptForge</h1></div>${seg("sfv", sfv, [["w", "Woche"], ["v", "Videos"], ["p", "Projekte"], ["e", "Erfolge"], ["g", "Geld"]], "s5")}${h}`;
 };
 const drawSF = () => {
-  if (!$("fc")) return; const b = buckets("8"), m = mon(today()), wk = x => x.a === m ? "Diese Woche" : x.t;
+  drawMo(); if (!$("fc")) return; const b = buckets("8"), m = mon(today()), wk = x => x.a === m ? "Diese Woche" : x.t;
   if (sfv === "w") { const q = b.map(x => wSum(x.a)); cols($("fc"), { b, vals: q.map(x => x.n ? x.d / x.n * 100 : 0), min: 100, say: v => Math.round(v) + " Prozent", k: "fw", onSel: x => { const y = q[b.indexOf(x)]; $("fl").textContent = wk(x); $("fv").innerHTML = y.n ? `${y.d}<i>von ${y.n}</i>` : `0<i>geplant</i>`; } }); }
   if (sfv === "v") cols($("fc"), { b, vals: b.map(x => posted(x.a, x.b)), min: 3, say: v => v + " Videos", k: "fv", onSel: (x, v, t) => { $("fl").textContent = wk(x); $("fv").innerHTML = `${t}<i>${t === 1 ? "Video" : "Videos"}</i>`; } });
 };
@@ -570,7 +615,7 @@ const shVid = () => `<h2>${F.id ? "Video" : "Neues Video"}</h2><div class="f"><l
 const shProj = () => `<h2>${F.id ? "Projekt" : "Neues Projekt"}</h2><div class="f"><label for="pn">Name</label><input class="in" id="pn" data-f="name" value="${esc(F.name)}" placeholder="Zum Beispiel: Launch vorbereiten" maxlength="60" autocomplete="off"></div><button class="btn" data-a="projSave">${F.id ? "Speichern" : "Anlegen"}</button>${F.id ? `<button class="btn x" data-a="projDel">Projekt löschen</button>` : ""}`;
 const shWin = () => `<h2>${F.id ? "Erfolg" : "Neuer Erfolg"}</h2><div class="f"><label for="et">Was hat geklappt?</label><input class="in" id="et" data-f="text" value="${esc(F.text)}" placeholder="Zum Beispiel: Erste zahlende Kundin" maxlength="120" autocomplete="off"></div><div class="f"><label for="ed">Datum</label><input class="in" id="ed" type="date" data-f="date" value="${F.date}" max="${today()}"></div><button class="btn" data-a="winSave">Speichern</button>${F.id ? `<button class="btn x" data-a="winDel">Löschen</button>` : ""}`;
 const XS = {
-  sfv: d => { const q = "wvpe"; dir = Math.sign(q.indexOf(d.v) - q.indexOf(sfv)); sfv = d.v; render(true); },
+  sfv: d => { moSel = {}; const q = "wvpeg"; dir = Math.sign(q.indexOf(d.v) - q.indexOf(sfv)); sfv = d.v; render(true); },
   wk: d => { const w = S.sf.weekly.find(x => x.id === d.id); F = w ? { ...w, cnt: wCount(w, mon(today())) } : { text: "", n: 1, vid: false }; openSheet(shWk); },
   wkVid: d => { F.vid = d.v === "1"; reSheet(); },
   wkTip: d => { const t = TIP.find(x => x[0] === d.t); act("Hinzugefügt", () => S.sf.weekly.push({ id: uid(), text: t[0], n: t[1], vid: !!t[2], from: mon(today()) })); },
@@ -818,7 +863,7 @@ const icsText = () => {
 };
 $("file").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (d.v !== 1 || (d.sf && !Array.isArray(d.sf.weekly)) || ["metrics", "sess", "games"].some(k => d[k] && !Array.isArray(d[k])) || !Array.isArray(d.plan) || !Array.isArray(d.log)) throw 0; ask("Sicherung laden?", "Deine aktuellen Daten werden durch die Datei ersetzt.", "Ersetzen", () => { S = Object.assign(blank(), d, { ready: true }); $("ob").hidden = true; save(); render(true); lay(); toast("Sicherung geladen"); }); }
+  try { const d = JSON.parse(await f.text()); if (d.v !== 1 || (d.sf && !Array.isArray(d.sf.weekly)) || (d.sf?.money && !Array.isArray(d.sf.money)) || ["metrics", "sess", "games"].some(k => d[k] && !Array.isArray(d[k])) || !Array.isArray(d.plan) || !Array.isArray(d.log)) throw 0; ask("Sicherung laden?", "Deine aktuellen Daten werden durch die Datei ersetzt.", "Ersetzen", () => { S = Object.assign(blank(), d, { ready: true }); $("ob").hidden = true; save(); render(true); lay(); toast("Sicherung geladen"); }); }
   catch (x) { toast("Das ist keine Rise-Sicherung."); }
 };
 
@@ -852,6 +897,7 @@ const demo = () => {
   S.sf.wlog.push({ id: "ka", w: "w1", date: m0 }, { id: "kb", w: "w2", date: m0 });
   const stp = (a, n) => a.map((text, i) => ({ id: uid(), text, done: i < n ? t : null }));
   S.sf.projects = [{ id: "p1", name: "Launch vorbereiten", steps: stp(["Startseite überarbeiten", "Preise festlegen", "Trailer schneiden", "Testnutzer einladen", "Ankündigung schreiben"], 3) }, { id: "p2", name: "PDF-Export verbessern", steps: stp(["Seitenumbrüche prüfen", "Titelseite ergänzen", "Schriftgrößen angleichen"], 1) }];
+  S.sf.money = [["out", 1490, "Domain", -118], ["out", 2000, "Server", -112, 1], ["out", 4900, "Schnittprogramm", -71], ["out", 3000, "Werbung", -24], ["in", 900, "Erstes Abo", -58, 1], ["in", 2900, "Jahresabo", -33], ["in", 900, "Zweites Abo", -20, 1], ["in", 2900, "Jahresabo", -6]].map(([type, amt, text, n, rep], i) => ({ id: "u" + i, type, amt, text, date: add(t, n), rep: !!rep, to: null }));
   S.sf.wins = [["Erstes Video online", -66], ["Zehn Videos gepostet", -38], ["Beispielerfolg: neues Feature fertig", -12]].map(([text, n], i) => ({ id: "e" + i, text, date: add(t, n) }));
   S.tasks = [["sf", "Exportfehler beim PDF beheben"], ["sf", "Neues Reel schneiden"], ["abi", "Vokabeln wiederholen"], ["tt", "Aufschlag kurz in die Vorhand"]].map(([area, text], i) => ({ id: "t" + i, area, text }));
 };
@@ -866,7 +912,7 @@ const doStep = (f, d) => {
   reSheet();
 };
 const X = {
-  ...XS, ...XM, ...XT,
+  ...XS, ...XM, ...XT, ...XG,
   beat: () => document.querySelectorAll("#view .mark,#ob .mark").forEach(m => { m.classList.remove("beat"); m.getBoundingClientRect(); m.classList.add("beat"); }),
   tab: d => { if (tab === d.v) { if (tab === "home" && day !== today()) { day = today(); render(); } return scrollTo({ top: 0, behavior: "smooth" }); } { const q = ["home", "stat", "sf", "more"]; dir = Math.sign(q.indexOf(d.v) - q.indexOf(tab)); } tab = d.v; day = today(); scrollTo(0, 0); render(true); },
   hr: d => { hr = d.v; render(); drawHero(true); }, sr: d => { sr = d.v; render(); },
