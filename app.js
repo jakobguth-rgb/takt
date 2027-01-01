@@ -360,7 +360,7 @@ const num = x => { const t = String(x ?? "").trim().replace(/\s/g, ""), n = t &&
 const drawMet = () => {
   const q = S.metrics.find(x => x.id === F.mid), el = $("mc"); if (!q || !$("mv")) return; const s = q.vals.slice(-120), n = s.length;
   const show = i => { $("ml").textContent = s[i].date === today() ? "Heute" : dl(s[i].date); $("mv").innerHTML = `${kg(s[i].v)}<i>${esc(q.unit)}</i>`; }; if (!el) return show(n - 1);
-  const W = el.clientWidth, H = 168, v = s.map(x => x.v).concat(q.goal ?? []), a = Math.min(...v), b = Math.max(...v), g0 = gap(s[0].date, s[n - 1].date) || 1, y = z => 128 - (b > a ? (z - a) / (b - a) : .5) * 100, P = s.map(x => [22 + gap(s[0].date, x.date) / g0 * (W - 44), y(x.v)]), e = P[n - 1], d = curve(P);
+  const W = el.clientWidth, H = 168, v = s.map(x => x.v).concat(q.goal ?? []), a = Math.min(...v), b = Math.max(...v), g0 = gap(s[0].date, s[n - 1].date) || 1, y = z => 128 - (b > a ? (z - a) / (b - a) : .5) * 100, P = spread(s.map(x => [22 + gap(s[0].date, x.date) / g0 * (W - 44), y(x.v)]), W - 22), e = P[n - 1], d = curve(P);
   el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="mg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G}" stop-opacity=".2"/><stop offset="1" stop-color="${G}" stop-opacity="0"/></linearGradient></defs>${q.goal != null ? `<path d="M22 ${y(q.goal)}H${W - 22}" stroke="#9B9BA2" stroke-width="1.5" stroke-dasharray="6 4"/><text x="22" y="${y(q.goal) < 30 ? y(q.goal) + 17 : y(q.goal) - 7}">Ziel ${kg(q.goal)}</text>` : ""}<path d="${d}L${e[0]},140L${P[0][0]},140Z" fill="url(#mg1)"/><path d="${d}" fill="none" stroke="${G}" stroke-width="2.2" stroke-linecap="round"/><circle id="mk" cx="${e[0]}" cy="${e[1]}" r="5" fill="${G}" stroke="#131315" stroke-width="2"/><text x="20" y="160">${dm(s[0].date)}</text><text x="${W - 20}" y="160" text-anchor="end">${dm(s[n - 1].date)}</text></svg>`;
   const at = i => { $("mk").setAttribute("cx", P[i][0]); $("mk").setAttribute("cy", P[i][1]); show(i); }, mv = z => { const x = z.clientX - el.getBoundingClientRect().left; let i = 0; P.forEach((p, j) => { if (Math.abs(p[0] - x) < Math.abs(P[i][0] - x)) i = j; }); at(i); };
   el.onpointerdown = mv; el.onpointermove = z => { if (z.pointerType === "mouse" || z.buttons) mv(z); }; el.onpointerup = el.onpointerleave = el.onpointercancel = () => at(n - 1); show(n - 1);
@@ -377,9 +377,9 @@ const XM = {
   metAdd: () => {
     const id = F.mid, dt = F.date, q0 = S.metrics.find(x => x.id === id), v = num(q0.step >= 1 && /^\s*\d{1,3}(\.\d{3})+\s*$/.test(F.v) ? F.v.replace(/\./g, "") : F.v); if (v == null) return toast("Trag noch eine Zahl ein."); if (!dt) return toast("Wähle noch einen Tag."); if (dt > today()) return toast("Dieser Tag liegt noch vor dir."); if (q0 === ttrM() && !(v >= 100 && v <= 4000)) return toast("Das sieht nicht nach einem TTR aus, zum Beispiel 1450."); hap(); F.hint = ""; document.activeElement?.blur?.();
     const q = S.metrics.find(x => x.id === id), o = q.vals.filter(x => x.date !== dt).map(x => x.v), rec = q.dir && o.length > 2 && (q.dir > 0 ? v > Math.max(...o) : v < Math.min(...o)), had = o.length !== q.vals.length;
-    act(rec ? "Neuer Bestwert" : had ? "Wert für diesen Tag ersetzt" : "Eingetragen", () => { const q = S.metrics.find(x => x.id === id); q.vals = q.vals.filter(x => x.date !== dt).concat({ id: uid(), date: dt, v }).sort((a, b) => a.date < b.date ? -1 : 1); });
+    act(rec ? "Neuer Bestwert" : had ? "Wert für diesen Tag ersetzt" : "Eingetragen", () => { const q = S.metrics.find(x => x.id === id); if (q === ttrM()) { const l = q.vals.filter(x => x.date === dt).pop(); if (!l) ttPut({ id: uid(), date: dt, v }); else if (l.g) l.off = (l.off || 0) + v - l.v; else { l.v = v; delete l.r; } return ttFlow(); } q.vals = q.vals.filter(x => x.date !== dt).concat({ id: uid(), date: dt, v }).sort((a, b) => a.date < b.date ? -1 : 1); });
   },
-  metAll: () => { F.all = true; reSheet(); }, metValDel: d => { const id = F.mid; act("Wert gelöscht", () => { const q = S.metrics.find(x => x.id === id); q.vals = q.vals.filter(x => x.id !== d.id); }); },
+  metAll: () => { F.all = true; reSheet(); }, metValDel: d => { const id = F.mid; act("Wert gelöscht", () => { const q = S.metrics.find(x => x.id === id); q.vals = q.vals.filter(x => x.id !== d.id); if (q === ttrM()) ttFlow(); }); },
   metEdit: () => { const q = S.metrics.find(x => x.id === F.mid); F = { id: q.id, area: q.area, name: q.name, unit: q.unit, dir: q.dir, daily: q.daily, goal: q.goal == null ? "" : kg(q.goal).replace(/\./g, "") }; openSheet(shMetEdit); },
   metDir: d => { F.dir = +d.v; reSheet(); }, metDay: d => { F.daily = d.v === "1"; reSheet(); },
   metSave: () => { const name = F.name.trim(), g = num(F.goal), { id, area, dir: dr, daily } = F, unit = F.unit.trim(), nid = id || uid(); if (!name) return toast("Gib dem Messwert noch einen Namen."); if (F.goal.trim() && g == null) return toast("Das Ziel muss eine Zahl sein."); act(id ? "Gespeichert" : null, () => { const x = { area, name, unit, dir: dr, daily, goal: g }; if (id) Object.assign(S.metrics.find(q => q.id === id), x); else S.metrics.push({ id: nid, step: 1, vals: [], ...x }); }); XM.metOpen({ id: nid }); },
@@ -409,25 +409,44 @@ const shCalc = () => {
   <div class="f"><label for="to">Dein TTR vor dem Spieltag</label><input class="in" id="to" data-o="own" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(t.own)}" placeholder="Zum Beispiel: 1450"></div>
   <div class="f"><span class="lb">Gegner</span><div class="card">${t.draft.map((g, i) => `<div class="tg"><div><input class="in" data-o="${i}" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(g.t)}" placeholder="TTR" aria-label="TTR von Gegner ${i + 1}"><button data-a="ttWin" data-i="${i}" data-v="1" aria-pressed="${g.w === 1}">Sieg</button><button data-a="ttWin" data-i="${i}" data-v="0" aria-pressed="${g.w === 0}">Verloren</button><button class="mut" data-a="ttDel" data-i="${i}" aria-label="Spiel ${i + 1} entfernen">${ic(I.trash)}</button></div><p class="mut sm num" id="o${i}">${ttRow(c.L[i])}</p></div>`).join("")}<button class="row addr" data-a="ttAdd"><span class="ico">${ic(I.plus)}</span><span class="t"><b>Weiteres Spiel</b></span></button></div></div>
   <div class="f"><label for="td">Tag</label><input class="in" id="td" type="date" data-f="date" value="${F.date}" max="${today()}"></div>
-  <button class="btn" data-a="ttSave">Spieltag speichern</button>
+  <button class="btn" data-a="ttSave">Speichern und einrechnen</button>
   ${cfg ? "" : `<button class="btn x" data-a="ttCfg">${AG.find(a => a[0] === t.age)[1]}, Konstante ${ttK()} ändern</button>`}
   <p class="mut xs" style="margin:10px 4px 0">Gerechnet wie in der andro-Rangliste, Stand August 2025. Alle Spiele eines Spieltags zählen zusammen. Quartalsbonus und Nachmeldungen sind nicht dabei, es gilt der Wert bei myTischtennis.</p>`;
 };
 const gRes = g => { const w = g.list.filter(x => x.w).length; return `${w}:${g.list.length - w}`; };
-const gOwn = d => { const v = ttrM()?.vals || [], w = v.filter(x => x.date < d); return w.length ? w[w.length - 1].v : v.length ? v[0].v : null; };
+const gOwn = d => { const v = ttrM()?.vals || [], w = v.filter(x => x.date <= d); return w.length ? w[w.length - 1].v : v.length ? v[0].v : null; };
 const gPt = (g, x) => g.own && g.k && x.t ? g.k * (x.w - chance(g.own, x.t)) : null, gSum = g => Math.round(g.list.reduce((n, x) => n + (gPt(g, x) ?? 0), 0)), gHas = g => g.list.some(x => gPt(g, x) != null);
+/* Der TTR-Verlauf rechnet sich aus der Reihenfolge: feste Werte bleiben, Spieltage (g) und Punkte (r) bauen auf dem Wert davor auf. off: von Hand korrigierter Spieltag */
+const ttFlow = () => { const q = ttrM(); if (!q) return; q.vals = q.vals.filter(x => !x.g || S.games.some(g => g.id === x.g)); q.vals.forEach((x, i) => { const p = i ? q.vals[i - 1].v : null; if (p == null) return; if (x.g) { const g = S.games.find(y => y.id === x.g); g.own = p; g.diff = gSum(g); x.v = p + g.diff + (x.off || 0); } else if (x.r) x.v = p + x.r; }); };
+const ttPut = x => { const q = ttrM(); q.vals = q.vals.concat(x).map((y, i) => [y, i]).sort((a, b) => a[0].date < b[0].date ? -1 : a[0].date > b[0].date ? 1 : a[1] - b[1]).map(y => y[0]); };
+/* Spiele eines Tages eintragen und sofort in den TTR einrechnen */
+const ttPlay = (date, list, own) => {
+  const q = ttrMake(); let g = S.games.find(x => x.date === date); const old = g && !q.vals.some(x => x.g === g.id) ? g.diff : 0;
+  if (own && !(g && q.vals.some(x => x.g === g.id)) && gOwn(date) !== own) ttPut({ id: uid(), date, v: own });
+  if (!g) S.games.push(g = { id: uid(), date, own: null, k: null, diff: 0, list: [] }); if (!g.own) g.own = gOwn(date); if (!g.k && S.tt.age) g.k = ttK(); g.list.push(...list); g.diff = gSum(g);
+  if (gHas(g) && q.vals.some(x => x.date <= date) && !q.vals.some(x => x.g === g.id)) ttPut({ id: uid(), date, v: 0, g: g.id, ...(old && q.vals.some(x => x.date === date) ? { off: -old } : {}) });
+  ttFlow(); return g;
+};
+/* Gleiche Tage im Diagramm nebeneinander statt übereinander */
+const spread = (P, R) => { const n = P.length, m = Math.min(18, (R - P[0][0]) / Math.max(1, n - 1)); for (let i = 1; i < n; i++) if (P[i][0] < P[i - 1][0] + .5) P[i][0] = P[i - 1][0] + m; else if (P[i][0] <= P[i - 1][0]) P[i][0] = P[i - 1][0] + .5; if (P[n - 1][0] > R) { P[n - 1][0] = R; for (let i = n - 2; i > 0; i--) if (P[i][0] > P[i + 1][0] - .5) P[i][0] = P[i + 1][0] - m; } return P; };
 const shGame = () => { const g = S.games.find(x => x.id === F.gid); if (!g) return ""; return `<h2>${gRes(g)}</h2><p class="mut sm">${dl(g.date)}</p><div class="card" style="margin-top:18px">${g.list.map((x, i) => { const p = gPt(g, x); return `<div class="row flat"><span class="t num"><b class="b">${x.w ? "Gewonnen" : "Verloren"}</b>${x.t ? `<span class="mut sm">Gegen ${nf(x.t)}${g.own ? `, Chance ${Math.round(chance(g.own, x.t) * 100)} %` : ""}</span>` : ""}</span>${p == null ? "" : `<span class="r num ${x.w ? "up" : ""}">${pt(p)}</span>`}<button class="mut" data-a="gmDel" data-i="${i}" aria-label="Spiel ${i + 1} löschen" style="width:40px;height:44px;display:grid;place-items:center">${ic(I.trash)}</button></div>`; }).join("")}</div>${gHas(g) ? `<p class="mut sm" style="margin:14px 4px 0">TTR ${nf(g.own)} → ${nf(g.own + g.diff)} (${sgn(g.diff)})</p>` : ""}<button class="btn" data-a="close">Fertig</button><button class="btn x" data-a="gameDel">Spieltag löschen</button>`; };
-/* Ein Tipp pro Spiel, der TTR des Gegners ist freiwillig */
+/* Ein Tipp pro Spiel. Mit dem TTR des Gegners ändern sich die Punkte sofort */
+const gmD = w => { const t = tv(F.t), own = gOwn(F.date); if (!t || !own || !S.tt.age) return null; const g = S.games.find(x => x.date === F.date), h = { own: g?.own || own, k: g?.k || ttK(), list: [...(g ? g.list : []), { t, w }] }; return gSum(h) - (g ? gSum({ ...h, list: g.list }) : 0); };
+const gmD0 = (t, w, date) => { const o = F; F = { t: String(t || ""), date }; const d = t ? gmD(w) : 0; F = o; return d; };
+/* Nach dem Eintragen zur Kurve, sie wächst sichtbar weiter */
+const ttGo = v => { ttSel = null; ttFrom = v; ttAn = true; if (pushed === "tt") $("push").scrollTo({ top: 0, behavior: "smooth" }); };
+const gmTxt = w => { const d = gmD(w); return (w ? "Gewonnen" : "Verloren") + (d == null ? "" : `<small>${sgn(d)} ${Math.abs(d) === 1 ? "Punkt" : "Punkte"}</small>`); };
+const gmOut = () => { if ($("g1")) { $("g1").innerHTML = gmTxt(1); $("g0").innerHTML = gmTxt(0); } };
 const shGm = () => {
-  const g = S.games.find(x => x.date === F.date);
-  return `<h2>Spiel eintragen</h2><p class="mut sm">${g ? `${F.date === today() ? "Heute" : dl(F.date)} steht es <b class="b" style="color:var(--ink)">${gRes(g)}</b>${gHas(g) ? ` · <span class="${g.diff > 0 ? "up" : ""}">${sgn(g.diff)} Punkte</span>` : ""}` : "Tippe einfach an, wie es ausging."}</p>
-  ${g ? `<div class="form sf1" aria-hidden="true">${g.list.map(x => `<i class="${x.w ? "on" : ""}"></i>`).join("")}</div>` : ""}
-  <div class="f"><label for="gt">TTR vom Gegner (freiwillig)</label><input class="in" id="gt" data-f="t" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(F.t)}" placeholder="Dann rechnet Rise die Punkte aus"></div>
-  ${!S.tt.age && ttrL() ? `<div class="f"><span class="lb">Dein Alter, für die Punkte</span>${seg("gmAge", "", AG)}</div>` : ""}
+  const g = S.games.find(x => x.date === F.date), v = ttrL();
+  return `<h2>Spiel eintragen</h2><p class="mut sm">${g ? `${F.date === today() ? "Heute" : dl(F.date)} steht es <b class="b" style="color:var(--ink)">${gRes(g)}</b>${gHas(g) ? ` · <span class="${g.diff > 0 ? "up" : ""}">${sgn(g.diff)} Punkte</span>` : ""}` : v ? `Dein TTR: <b class="b" style="color:var(--ink)">${nf(v)}</b>` : "Trag zuerst deinen TTR ein, dann rechnet Rise die Punkte aus."}</p>
+  ${v ? "" : `<button class="btn q" data-a="ttrNew">Meinen TTR eintragen</button>`}
+  <div class="f"><label for="gt">TTR vom Gegner</label><input class="in bigin" id="gt" data-f="t" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(F.t)}" placeholder="1650"></div>
+  ${!S.tt.age && v ? `<div class="f"><span class="lb">Dein Alter, nur beim ersten Mal</span>${seg("gmAge", "", AG)}</div>` : ""}
   ${F.more ? `<div class="f"><label for="gd">Tag</label><input class="in" id="gd" type="date" data-f="date" value="${F.date}" max="${today()}"></div>` : ""}
-  <div class="gw"><button data-a="gmAdd" data-v="0">Verloren</button><button class="w" data-a="gmAdd" data-v="1">Gewonnen</button></div>
-  ${g ? `${gHas(g) ? `<button class="btn q" data-a="gmTtr" data-id="${g.id}">Neuen TTR eintragen: ${nf(g.own + g.diff)}</button>` : ""}<button class="btn q" data-a="close">Fertig</button>` : ""}
-  ${F.more ? "" : `<button class="btn x" data-a="more">Anderer Tag</button>`}<button class="btn x" style="margin-top:0" data-a="ttCalc">Vorher ausrechnen, was ein Spiel bringt</button>`;
+  <div class="gw"><button id="g0" data-a="gmAdd" data-v="0">${gmTxt(0)}</button><button class="w" id="g1" data-a="gmAdd" data-v="1">${gmTxt(1)}</button></div>
+  <p class="mut sm" style="margin:12px 4px 0;text-align:center">Die Punkte kommen sofort in deinen TTR. Ohne Gegner-TTR zählt nur das Ergebnis.</p>
+  ${F.more ? "" : `<button class="btn x" data-a="more">Anderer Tag</button>`}<button class="btn x" style="margin-top:0" data-a="ttCalc">Mehrere Spiele auf einmal</button>`;
 };
 /* Punkte dazu oder weg, ohne selbst zu rechnen */
 const ptN = () => { const n = parseInt(String(F.p).replace(/\D/g, ""), 10); return n > 0 && n < 1000 ? n : null; };
@@ -449,7 +468,7 @@ const shNote = () => `<h2>Wie lief es?</h2><p class="mut sm">${F.date === today(
   <button class="btn" data-a="noteSave">Speichern</button>${moreB("Eigenes dazuschreiben")}${F.id ? `<button class="btn x" data-a="noteDel">Notiz löschen</button>` : ""}`;
 const nTxt = n => [n.good.length ? `<span class="up">Gut</span> ${esc(n.good.join(", "))}` : "", n.work.length ? `<span style="color:var(--ink)">Üben</span> ${esc(n.work.join(", "))}` : "", n.memo ? esc(n.memo.length > 90 ? n.memo.slice(0, 88) + "…" : n.memo) : ""].filter(Boolean).map(x => `<span class="mut sm">${x}</span>`).join("");
 const noteRow = l => { const n = S.sess.find(x => x.l === l.id); return `<div class="card" style="margin-top:22px"><button class="row tap" data-a="noteNew" data-id="${l.id}"><span class="ico">${ic(I.edit || I.plus)}</span><span class="t"><b class="b">${n ? "Notiz" : "Was lief gut, was willst du üben?"}</b>${n ? nTxt(n) : ""}</span>${ic(I.right, "chev")}</button></div>`; };
-let ttAll = false, ttR = "A", ttSel = null, ttAn = false;
+let ttFrom = null, ttAll = false, ttR = "A", ttSel = null, ttAn = false;
 /* Werte im gewählten Zeitraum, mindestens die letzten zwei */
 const ttV = () => { const v = ttrM()?.vals || [], n = { M: 92, J: 365 }[ttR]; if (!n) return v; const w = v.filter(x => x.date >= add(today(), -n)); return w.length > 1 ? w : v.slice(-2); };
 const ttCard = () => {
@@ -461,7 +480,7 @@ const drawTtr = () => {
   const v = ttV(), n = v.length, W = el.clientWidth, H = 196, T = 26, B = 160, R = W - 46, g = q.goal, t = today(), on = v.findIndex(x => x.id === ttSel), all = v.map(x => x.v).concat(g ?? []);
   let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max(10, (hi - lo) * .12); lo -= pad; hi += pad;
   const st = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find(x => (hi - lo) / x <= 4) || 1000, tk = []; for (let k = Math.ceil(lo / st) * st; k <= hi; k += st) tk.push(k);
-  const D = Math.max(gap(v[0].date, t), n > 1 ? 1 : 28), X0 = 6, x = d => X0 + gap(v[0].date, d) / D * (R - X0 - 6), y = z => B - (z - lo) / (hi - lo) * (B - T), P = v.map(o => [x(o.date), y(o.v)]), e = P[n - 1], d = curve(P), end = gap(v[0].date, t) === D;
+  const D = Math.max(gap(v[0].date, t), n > 1 ? 1 : 28), X0 = 6, x = d => X0 + gap(v[0].date, d) / D * (R - X0 - 6), y = z => B - (z - lo) / (hi - lo) * (B - T), same = n > 1 && v[0].date === v[n - 1].date, P = spread(v.map((o, i) => [same ? X0 + i / (n - 1) * (R - X0 - 6) : x(o.date), y(o.v)]), R - 6), e = P[n - 1], d = curve(P), end = !same && gap(v[0].date, t) === D;
   el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="TTR-Verlauf, zuletzt ${nf(v[n - 1].v)}"><defs><linearGradient id="tg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G}" stop-opacity=".2"/><stop offset="1" stop-color="${G}" stop-opacity="0"/></linearGradient></defs>
   ${tk.map(k => `<path d="M0 ${y(k)}H${R}" stroke="rgba(255,255,255,.07)"/><text x="${W}" y="${y(k) + 4.5}" text-anchor="end">${nf(k)}</text>`).join("")}
   ${g != null ? `<path d="M0 ${y(g)}H${R}" stroke="#9B9BA2" stroke-width="1.5" stroke-dasharray="6 4"/><text x="0" y="${y(g) - 7}">Ziel ${nf(g)}</text>` : ""}
@@ -472,10 +491,10 @@ const drawTtr = () => {
   let c = on < 0 ? n - 1 : on;
   const show = () => { const o = v[c], k = q.vals.indexOf(o), pr = q.vals[k - 1], last = k === q.vals.length - 1; $("tk").setAttribute("cx", P[c][0]); $("tk").setAttribute("cy", P[c][1]); $("th").setAttribute("d", n > 1 ? `M${P[c][0]} ${T - 6}V${B}` : "");
     $("tl").textContent = o.date === t ? "Heute" : dl(o.date); $("tv").textContent = nf(o.v);
-    $("tu").innerHTML = pr ? `${diff(q, o.v - pr.v)} zum Stand davor${last && g != null ? o.v >= g ? ` · <span class="up">Ziel erreicht</span>` : ` · noch ${nf(g - o.v)} bis zum Ziel` : ""}` : q.vals.length > 1 ? "Dein Startwert" : g != null && o.v < g ? `Dein Startwert · noch ${nf(g - o.v)} bis zum Ziel` : "Dein Startwert. Mit dem nächsten Stand wächst hier die Kurve."; };
+    const gm = o.g && S.games.find(z => z.id === o.g); $("tu").innerHTML = pr ? `${diff(q, o.v - pr.v)} ${gm ? "aus Spielen, " + gRes(gm) : "zum Stand davor"}${last && g != null ? o.v >= g ? ` · <span class="up">Ziel erreicht</span>` : ` · noch ${nf(g - o.v)} bis zum Ziel` : ""}` : q.vals.length > 1 ? "Dein Startwert" : g != null && o.v < g ? `Dein Startwert · noch ${nf(g - o.v)} bis zum Ziel` : "Dein Startwert. Mit dem nächsten Stand wächst hier die Kurve."; };
   const to = i => { c = Math.max(0, Math.min(n - 1, i)); ttSel = c === n - 1 ? null : v[c].id; show(); }, at = z => { const px = z.clientX - el.getBoundingClientRect().left; let i = 0; P.forEach((p, j) => { if (Math.abs(p[0] - px) < Math.abs(P[i][0] - px)) i = j; }); if (i !== c) to(i); };
   el.onpointerdown = at; el.onpointermove = z => { if (z.pointerType === "mouse" || z.buttons) at(z); }; el.tabIndex = 0; el.onkeydown = z => { const k = { ArrowLeft: -1, ArrowRight: 1 }[z.key]; if (k) to(c + k); };
-  show(); if (ttAn && n > 1) an($("tw"), [{ clipPath: "inset(-10px 100% -10px -10px)" }, { clipPath: "inset(-10px -10px -10px -10px)" }], { duration: 900 }); ttAn = false;
+  show(); if (ttAn && n > 1) an($("tw"), [{ clipPath: "inset(-10px 100% -10px -10px)" }, { clipPath: "inset(-10px -10px -10px -10px)" }], { duration: 900 }); if (ttAn && ttFrom != null && ttFrom !== v[n - 1].v) count($("tv"), v[n - 1].v, ttFrom, k => nf(Math.round(k))); ttAn = false; ttFrom = null;
 };
 const ttMore = k => {
   const m = {}, since = add(today(), -83), key = x => x.trim().toLowerCase(); S.sess.forEach(n => { if (n.date < since) return; [["good", 0], ["work", 1]].forEach(([k, i]) => n[k].forEach(x => { const q = m[key(x)] ||= { x, n: [0, 0] }; q.n[i]++; })); });
@@ -489,12 +508,15 @@ const XT = {
   gmNew: () => { F = { date: today(), t: "" }; openSheet(shGm); }, gmAge: d => { S.tt.age = d.v; save(); reSheet(); },
   gmAdd: d => {
     const w = +d.v, date = F.date, t = String(F.t).trim() ? tv(F.t) : null; if (String(F.t).trim() && !t) return toast("Der TTR vom Gegner stimmt noch nicht, zum Beispiel 1450."); if (!date || date > today()) return toast("Wähl noch einen Tag bis heute."); hap(); document.activeElement?.blur?.(); F.t = "";
-    act(w ? "Gewonnen eingetragen" : "Verloren eingetragen", () => { let g = S.games.find(x => x.date === date); if (!g) S.games.push(g = { id: uid(), date, own: null, k: null, diff: 0, list: [] }); if (!g.own) g.own = gOwn(date); if (!g.k && S.tt.age) g.k = ttK(); g.list.push({ t, w }); g.diff = gSum(g); });
+    if (t && !ttrL()) return toast("Trag zuerst deinen eigenen TTR ein."); if (t && !S.tt.age) return toast("Wähl noch dein Alter, dann stimmen die Punkte.");
+    const v0 = ttrL(), d0 = gmD0(t, w, date), early = t && !(ttrM()?.vals || []).some(x => x.date <= date); closeSheet(); ttGo(v0);
+    act(w ? "Gewonnen" : "Verloren", () => { if (ttrM()) ttPlay(date, [{ t, w }]); else { let g = S.games.find(x => x.date === date); if (!g) S.games.push(g = { id: uid(), date, own: null, k: null, diff: 0, list: [] }); g.list.push({ t, w }); } });
+    if (t) toast(early ? `${w ? "Gewonnen" : "Verloren"}, aber vor deinem ersten TTR-Stand` : `${w ? "Gewonnen" : "Verloren"} ${sgn(d0)} · TTR ${nf(ttrL())}`, tu);
   },
-  gmDel: d => { const id = F.gid, g = S.games.find(x => x.id === id); if (g.list.length < 2) return XT.gameDel(); act("Spiel gelöscht", () => { const g = S.games.find(x => x.id === id); g.list.splice(+d.i, 1); g.diff = gSum(g); }); },
-  gmTtr: d => { const g = S.games.find(x => x.id === d.id), q = ttrM(); F = { mid: q.id, v: String(g.own + g.diff), date: g.date, hint: `Ausgerechnet: ${nf(g.own)} ${sgn(g.diff)}. Vergleich mit myTischtennis und trag deinen neuen Stand ein.` }; openSheet(shMet); },
+  gmDel: d => { const id = F.gid, g = S.games.find(x => x.id === id); if (g.list.length < 2) return XT.gameDel(); act("Spiel gelöscht", () => { const g = S.games.find(x => x.id === id); g.list.splice(+d.i, 1); g.diff = gSum(g); if (!gHas(g) && ttrM()) ttrM().vals = ttrM().vals.filter(x => x.g !== id); ttFlow(); }); },
+
   ptNew: () => { if (!ttrL()) return XT.ttrNew(); F = { p: "" }; openSheet(shPt); },
-  ptAdd: d => { const n = ptN(), v = ttrL() + d.v * n, t = today(); if (!n) return toast("Trag noch ein, wie viele Punkte es sind."); if (v < 100 || v > 4000) return toast("Das ergibt keinen gültigen TTR."); hap(); closeSheet(); ttSel = null; ttAn = true; act(`TTR jetzt ${nf(v)}`, () => { const q = ttrM(); q.vals = q.vals.filter(x => x.date !== t).concat({ id: uid(), date: t, v }).sort((a, b) => a.date < b.date ? -1 : 1); }); },
+  ptAdd: d => { const n = ptN(), v = ttrL() + d.v * n, t = today(); if (!n) return toast("Trag noch ein, wie viele Punkte es sind."); if (v < 100 || v > 4000) return toast("Das ergibt keinen gültigen TTR."); hap(); closeSheet(); ttGo(ttrL()); act(`TTR jetzt ${nf(v)}`, () => { const q = ttrM(), l = q.vals[q.vals.length - 1]; if (l.date === t && l.r) { l.r += d.v * n; if (!l.r) q.vals.pop(); } else ttPut({ id: uid(), date: t, v, r: d.v * n }); ttFlow(); }); },
   ttRng: d => { ttR = d.v; ttSel = null; ttAn = true; render(); }, ttGoal: d => { F = { mid: d.id }; XM.metEdit(); },
   ttrNew: () => { let id; act(null, () => { id = ttrMake().id; }); XM.metOpen({ id }); },
   ttCalc: () => { const t = S.tt; if (!t.draft.some(g => g.t || g.w != null)) { t.draft = [{ t: "", w: null }]; t.own = ttrL() ? String(Math.round(ttrL())) : t.own; } F = { date: today() }; openSheet(shCalc); },
@@ -504,10 +526,10 @@ const XT = {
   ttDel: d => { S.tt.draft.splice(+d.i, 1); if (!S.tt.draft.length) S.tt.draft.push({ t: "", w: null }); save(); reSheet(); },
   ttSave: () => {
     const c = ttC(), date = F.date; if (!S.tt.age) return toast("Wähl noch dein Alter."); if (!c.own) return toast("Trag noch deinen TTR ein, zum Beispiel 1450."); if (!c.f.length) return toast("Trag mindestens ein Spiel mit Ergebnis ein."); if (S.tt.draft.some((g, i) => (g.t || g.w != null) && !(c.L[i] && g.w != null))) return toast("Bei einem Spiel fehlt noch TTR oder Ergebnis."); if (!date || date > today()) return toast("Wähl noch einen Tag bis heute.");
-    hap(); closeSheet(); let id; act("Spieltag gespeichert", () => { S.games.push({ id: uid(), date, own: c.own, k: ttK(), diff: c.diff, list: c.f.map(({ t, w }) => ({ t, w })) }); S.tt.draft = []; S.tt.own = ""; id = ttrMake().id; });
-    F = { mid: id, v: String(c.own + c.diff), date, hint: `Ausgerechnet: ${nf(c.own)} ${sgn(c.diff)}. Vergleich mit myTischtennis und trag deinen neuen Stand ein.` }; openSheet(shMet);
+    const v0 = ttrL() || c.own; hap(); closeSheet(); ttGo(v0); act("Spieltag gespeichert", () => { ttPlay(date, c.f.map(({ t, w }) => ({ t, w })), c.own); S.tt.draft = []; S.tt.own = ""; });
+    toast(`Spieltag ${c.won}:${c.f.length - c.won} gespeichert · TTR ${nf(ttrL())}`, tu);
   },
-  gameOpen: d => { F = { gid: d.id }; openSheet(shGame); }, gameDel: () => { const id = F.gid; closeSheet(); act("Spieltag gelöscht", () => { S.games = S.games.filter(x => x.id !== id); }); },
+  gameOpen: d => { F = { gid: d.id }; openSheet(shGame); }, gameDel: () => { const id = F.gid; closeSheet(); act("Spieltag gelöscht", () => { S.games = S.games.filter(x => x.id !== id); ttFlow(); }); },
   noteNew: d => { const l = d.id && S.log.find(x => x.id === d.id), n = d.n ? S.sess.find(x => x.id === d.n) : l && S.sess.find(x => x.l === l.id); F = { good: [], work: [], memo: "", date: l ? l.date : today(), ...(l ? { l: l.id } : {}), ...(n ? JSON.parse(JSON.stringify(n)) : {}), gx: "", wx: "" }; openSheet(shNote); },
   noteT: d => { const l = F[d.k]; F[d.k] = l.includes(d.v) ? l.filter(x => x !== d.v) : [...l, d.v]; reSheet(); },
   noteAll: () => { F = { allN: true }; render(); },
@@ -1024,7 +1046,7 @@ document.addEventListener("pointermove", e => { if (!e.buttons && e.pointerType 
   const end = e => { if (x0 == null) return; x0 = null; if (!on) return; p.style.transition = v.style.transition = ""; p.getBoundingClientRect(); p.style.transform = v.style.transform = v.style.opacity = ""; if (e.type === "touchend" && (dx > innerWidth * .35 || dx / Math.max(1, e.timeStamp - t0) > .5)) X.pop(); };
   p.addEventListener("touchend", end); p.addEventListener("touchcancel", end); }
 document.addEventListener("click", e => { const t = e.target.closest("[data-a]"); if (t && X[t.dataset.a]) { if (HAP.has(t.dataset.a)) hap(); X[t.dataset.a](t.dataset); } });
-document.addEventListener("input", e => { const d = e.target.dataset; if (d.f) F[d.f] = e.target.value; if (d.f === "p") ptOut(); if (d.o) { if (d.o === "own") S.tt.own = e.target.value; else S.tt.draft[+d.o].t = e.target.value; save(); ttOut(); } });
+document.addEventListener("input", e => { const d = e.target.dataset; if (d.f) F[d.f] = e.target.value; if (d.f === "p") ptOut(); if (d.f === "t") gmOut(); if (d.o) { if (d.o === "own") S.tt.own = e.target.value; else S.tt.draft[+d.o].t = e.target.value; save(); ttOut(); } });
 document.addEventListener("change", e => { if (e.target.id === "gd" && sheetFn) reSheet(); });
 document.addEventListener("submit", e => { e.preventDefault(); const f = e.target, v = f.querySelector("input").value.trim(), id = f.dataset.id, box = f.closest("#push,#view").id; if (!v) return; act(null, () => { if (f.dataset.s === "step") S.sf.projects.find(p => p.id === id).steps.push({ id: uid(), text: v }); else S.tasks.push({ id: uid(), area: id, text: v }); }); $(box).querySelector("form.add input")?.focus(); });
 document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("timer").classList.contains("on") && !(fin && sheetFn)) fin ? X.finDone() : hideT(); else if (sheetFn) closeSheet(); else if (pushed) X.pop(); });
