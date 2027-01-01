@@ -54,7 +54,7 @@ const mark = (c = "") => `<svg class="mark ${c}" viewBox="116 122 280 268" aria-
 
 /* ---------- Daten ---------- */
 const DEMO = !!document.querySelector('meta[name="takt-demo"]');
-const KEY = DEMO ? "takt-demo-2" : "takt-1";
+const KEY = DEMO ? "takt-demo-3" : "takt-1";
 const blank = () => ({ v: 1, ready: false, demo: false, plan: [], ov: {}, log: [], goals: {}, exams: [], tasks: [], lifts: [], timer: null, sf: { weekly: [], wlog: [], videos: [], projects: [], wins: [] } });
 let S = blank(), refs = new Map(), broken = false;
 const index = () => { refs = new Map(S.log.filter(l => l.ref).map(l => [l.ref, l])); };
@@ -107,10 +107,62 @@ let tab = "home", pushed = null, day = today(), hr = "W", sr = "8", sel = {}, F 
 const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 
+/* ---------- Bewegung ---------- */
+const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches, EZ = "cubic-bezier(.2,.8,.2,1)";
+const an = (e, k, o = {}) => e && e.animate && !calm() ? e.animate(k, { duration: 460, easing: EZ, ...o }) : null;
+/* Spürbares Tippen: Android über vibrate, iPhone über den Systemschalter (wo iOS es zulässt) */
+const hap = () => { try { if (navigator.vibrate) return navigator.vibrate(8); if (!isIOS) return; const l = document.createElement("label"), i = document.createElement("input"); l.style.display = "none"; i.type = "checkbox"; i.setAttribute("switch", ""); l.append(i); document.head.append(l); l.click(); l.remove(); } catch (e) { } };
+let tap = null, dir = 0;
+document.addEventListener("pointerdown", e => { tap = [e.clientX, e.clientY]; }, { capture: true, passive: true });
+/* Auswahl in Umschaltern gleitet zur neuen Stelle */
+const segs = new Map();
+const slide = (r, go) => r.querySelectorAll(".seg [aria-pressed=true]").forEach(b => { const k = b.dataset.a, x = b.offsetLeft, o = segs.get(k); segs.set(k, x); if (go && o != null && o !== x) an(b, [{ transform: `translateX(${o - x}px)` }, { transform: "none" }], { duration: 380, pseudoElement: "::before" }); });
+/* Listen, Balken und Teilschritte gleiten vom alten zum neuen Stand */
+const rk = e => { const b = [...e.querySelectorAll("[data-a]")].pop() || e; return b.dataset.a && (b.dataset.k || b.dataset.id) ? b.dataset.a + (b.dataset.k || b.dataset.id) : null; };
+const rows = r => { const m = new Map(); r.querySelectorAll(".card>.row").forEach(e => { const k = rk(e); if (k) m.set(k, m.has(k) ? null : e); }); return m; };
+const snap = r => { const m = new Map(); rows(r).forEach((e, k) => m.set(k, e && e.getBoundingClientRect().top)); return { m, b: [...r.querySelectorAll(".bar i")].map(e => e.getBoundingClientRect().width), p: [...r.querySelectorAll(".parts")].map(e => e.querySelectorAll(".on").length) }; };
+const morph = (r, s) => {
+  rows(r).forEach((e, k) => { if (!e) return; const o = s.m.get(k); if (o === undefined) an(e, [{ opacity: 0, transform: "translateY(-10px)" }, { opacity: 1, transform: "none" }]); else if (o !== null) { const d = o - e.getBoundingClientRect().top; if (Math.abs(d) > 1) an(e, [{ transform: `translateY(${d}px)` }, { transform: "none" }]); } });
+  const b = [...r.querySelectorAll(".bar i")]; if (b.length === s.b.length) b.forEach((e, i) => { const w = e.getBoundingClientRect().width; if (Math.abs(w - s.b[i]) > 1) an(e, [{ width: s.b[i] + "px" }, { width: w + "px" }], { duration: 800 }); });
+  const p = [...r.querySelectorAll(".parts")]; if (p.length === s.p.length) p.forEach((e, i) => [...e.querySelectorAll(".on")].slice(s.p[i]).forEach(x => an(x, [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 500 })));
+};
+
+/* ---------- Effektivität: eigene Bewertung von 1 bis 5 je Einheit ---------- */
+const EF = ["", "Wenig", "Geht so", "Solide", "Stark", "Top"], N5 = [1, 2, 3, 4, 5];
+const rated = (a, b, area) => S.log.filter(l => l.eff && l.date >= a && l.date <= b && (!area || l.area === area));
+const avgE = l => l.length ? l.reduce((n, x) => n + x.eff, 0) / l.length : null;
+const n1 = n => n.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const eb = n => `<svg class="eb" viewBox="0 0 25 16" role="img" aria-label="Effektivität ${nf(n)} von 5">${N5.map(i => `<rect x="${(i - 1) * 5.3}" y="${12 - i * 2.4}" width="3.7" height="${4 + i * 2.4}" rx="1.4" ${i <= Math.round(n) ? 'class="on"' : ""}/>`).join("")}</svg>`;
+const hist = l => {
+  const p = S.log.filter(x => x.eff && x.area === l.area && x !== l).sort((a, b) => a.date + a.start < b.date + b.start ? -1 : 1).slice(-9);
+  if (p.length < 3) return `<p class="mut sm">${l.eff ? "Gespeichert. Den Verlauf findest du unter Fortschritt." : "Tippe auf einen Balken oder wisch darüber."}</p>`;
+  return `<div class="hist" aria-hidden="true">${p.map(x => `<i style="height:${x.eff * 20}%"></i>`).join("")}<i class="${l.eff ? "on" : "no"}" style="height:${(l.eff || 5) * 20}%"></i></div><p class="mut sm">Letzte ${p.length} Mal ${ar(l.area).name}: im Schnitt <b class="b" style="color:var(--ink)">${n1(avgE(p))}</b></p>`;
+};
+const rateBox = (l, q = "Wie effektiv war das?") => `<div class="rb" data-l="${esc(l.id)}"><p class="rq">${q}</p><div class="rate" role="group" aria-label="Effektivität von 1 bis 5">${N5.map(n => `<button data-a="eff" data-id="${esc(l.id)}" data-n="${n}" style="--n:${n}" class="${n <= (l.eff || 0) ? "on" : ""}" aria-pressed="${n === l.eff}" aria-label="${n} von 5, ${EF[n]}"><i></i></button>`).join("")}</div><div class="rl" aria-live="polite">${l.eff ? EF[l.eff] : ""}</div><div class="rh">${hist(l)}</div></div>`;
+let rt = 0;
+const flush = () => { if (rt) { clearTimeout(rt); rt = 0; render(); } };
+const setEff = (id, n) => {
+  const l = S.log.find(x => x.id === id); if (!l || l.eff === n) return; const neu = !l.eff; l.eff = n; save(); hap();
+  document.querySelectorAll(".rb").forEach(b => {
+    if (b.dataset.l !== id) return;
+    b.querySelectorAll(".rate button").forEach((x, i) => { x.classList.toggle("on", i < n); x.setAttribute("aria-pressed", i + 1 === n); });
+    an(b.querySelectorAll(".rate i")[n - 1], [{ transform: "scaleY(1)" }, { transform: "scaleY(1.1)", offset: .35 }, { transform: "scaleY(1)" }], { duration: 420 });
+    const t = b.querySelector(".rl"); t.textContent = EF[n]; an(t, [{ opacity: 0, transform: "translateY(8px) scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 300 });
+    b.querySelector(".rh").innerHTML = hist(l); if (neu) an(b.querySelector(".hist .on"), [{ transform: "scaleY(0)" }, { transform: "none" }], { duration: 500 });
+  });
+  document.querySelectorAll(".rdone").forEach(b => { b.textContent = "Fertig"; b.classList.remove("q"); });
+  clearTimeout(rt); rt = setTimeout(flush, 450);
+};
+/* Nach dem Abhaken fragt das Blatt von selbst; mehrere schnell hintereinander kommen der Reihe nach */
+let rq = [], rqt = 0;
+const nextRate = () => { clearTimeout(rqt); if (sheetFn || $("timer").classList.contains("on") || !$("ob").hidden) { rq = []; return; } let id; while ((id = rq.shift())) if (S.log.some(l => l.id === id && !l.eff)) { F = { rid: id }; return openSheet(shRate); } };
+const askRate = id => { rq.push(id); clearTimeout(rqt); rqt = setTimeout(nextRate, 800); };
+const shRate = () => { const l = S.log.find(x => x.id === F.rid); if (!l) return ""; return `<div style="display:flex;align-items:center;gap:14px">${ico(l.area)}<div style="flex:1"><h2 class="ell">${esc(nameOf(l))}</h2><p class="mut sm">${hm(l.min)} geschafft</p></div></div>${rateBox(l)}<button class="btn rdone ${l.eff ? "" : "q"}" style="margin-top:20px" data-a="rateDone">${l.eff ? "Fertig" : "Ohne Bewertung"}</button>`; };
+
 /* ---------- Bausteine ---------- */
 const row = o => {
   const d = !!o.log, a = ar(o.area);
-  return `<div class="row ${d ? "done" : ""} ${just === o.key ? "just" : ""}"><button class="tap" data-a="open" data-k="${esc(o.key)}" style="display:flex;align-items:center;gap:13px;flex:1">${ico(o.area)}<span class="t"><b class="b ell">${esc(nameOf(o))}</b><span class="mut sm num ell">${o.start || ""}${o.start ? " · " : ""}${hm(d ? o.log.min : o.dur)}${o.title && o.title !== a.full ? " · " + a.name : ""}</span></span></button>
+  return `<div class="row ${d ? "done" : ""} ${just === o.key ? "just" : ""}"><button class="tap" data-a="open" data-k="${esc(o.key)}" style="display:flex;align-items:center;gap:13px;flex:1">${ico(o.area)}<span class="t"><b class="b ell">${esc(nameOf(o))}</b><span class="mut sm num ell">${o.start || ""}${o.start ? " · " : ""}${hm(d ? o.log.min : o.dur)}${o.title && o.title !== a.full ? " · " + a.name : ""}</span></span>${d && o.log.eff ? eb(o.log.eff) : ""}</button>
   <button class="chk" data-a="tick" data-k="${esc(o.key)}" aria-pressed="${d}" aria-label="${esc(nameOf(o))} erledigt"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button></div>`;
 };
 const link = (a, i, t, s, r = "") => `<button class="row tap" data-a="${a}"><span class="ico">${ic(I[i])}</span><span class="t"><b class="b">${t}</b><span class="mut sm">${s}</span></span>${r}${ic(I.right, "chev")}</button>`;
@@ -138,7 +190,7 @@ const vHome = () => {
   const ex = S.exams.filter(e => e.date >= t).sort((a, b) => a.date < b.date ? -1 : 1)[0], m = mon(t);
   let pill = "";
   if (!S.timer) pill = next ? `<button class="pill" data-a="start" data-k="${esc(next.key)}"><span class="go">${ic(I.play)}</span><span class="t"><b class="ell">${esc(nameOf(next))} starten</b><span class="num">${next.start} · ${hm(next.dur)}</span></span>${ic(I.right)}</button>`
-    : `<button class="pill" data-a="new"><span class="go">${ic(o.length ? I.tick : I.plus)}</span><span class="t"><b>${o.length ? "Alles erledigt für heute" : "Heute ist frei"}</b><span>${o.length ? hm(o.reduce((n, x) => n + x.log.min, 0)) + " geschafft" : "Einheit planen"}</span></span>${ic(I.right)}</button>`;
+    : `<button class="pill" data-a="new"><span class="go">${ic(o.length ? I.tick : I.plus)}</span><span class="t"><b>${o.length ? "Alles erledigt für heute" : "Heute ist frei"}</b><span>${o.length ? hm(o.reduce((n, x) => n + x.log.min, 0)) + " geschafft" + (o.some(x => x.log.eff) ? " · effektiv " + n1(avgE(o.map(x => x.log).filter(l => l.eff))) : "") : "Einheit planen"}</span></span>${ic(I.right)}</button>`;
   return `${brand(`<span class="mut sm">${dl(t)}</span>`)}${demoNote()}<h1 class="vh">Heute</h1>
   <div><div class="mut sm" id="hl">${HL[hr]}</div><div class="big" id="hv">${big(h.c)}</div><div class="sm" id="hd">${delta(h)}</div></div>
   <div><div class="plot" id="hero" role="img" aria-label="Kurve: ${HL[hr]}, insgesamt ${hm(h.c)}"></div>${seg("hr", hr, [["W", "1W"], ["M", "1M"], ["Q", "3M"], ["J", "1J"]], "rng")}</div>
@@ -160,6 +212,7 @@ const curve = p => {
   for (let i = 0; i < n - 1; i++) d += `C${(p[i][0] + dx[i] / 3).toFixed(1)},${(p[i][1] + t[i] * dx[i] / 3).toFixed(1)} ${(p[i + 1][0] - dx[i] / 3).toFixed(1)},${(p[i + 1][1] - t[i + 1] * dx[i] / 3).toFixed(1)} ${p[i + 1][0].toFixed(1)},${p[i + 1][1].toFixed(1)}`;
   return d;
 };
+let heroL = null, late = 0;
 const drawHero = anim => {
   const el = $("hero"); if (!el) return;
   const h = heroData(), W = el.clientWidth, H = 212, T = 30, B = 174, n = h.b.length, L = 16, R = 16;
@@ -170,7 +223,7 @@ const drawHero = anim => {
   el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g}" stop-opacity=".28"/><stop offset="1" stop-color="${g}" stop-opacity="0"/></linearGradient></defs>
   <path d="M${L} ${B}H${W - R}" stroke="rgba(255,255,255,.12)"/>
   ${pl ? `<path class="${anim ? "fadein" : ""}" d="${pl}" fill="none" stroke="#6F6F77" stroke-width="1.5" stroke-dasharray="6 4"/><text class="${anim ? "fadein" : ""}" x="${W - R}" y="${ly - 10}" text-anchor="end">Plan ${hm(h.plan[6])}</text>` : ""}
-  <path class="${anim ? "fadein" : ""}" d="${line}L${e[0]},${B}L${L},${B}Z" fill="url(#hg)"/><path class="${anim ? "draw" : ""}" pathLength="1" d="${line}" fill="none" stroke="${g}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="${anim ? "fadein" : ""}" id="hf" d="${line}L${e[0]},${B}L${L},${B}Z" fill="url(#hg)"/><path id="hc" class="${anim ? "draw" : ""}" pathLength="1" d="${line}" fill="none" stroke="${g}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   <g class="${anim ? "fadein" : ""}" id="hend"><circle class="pulse" cx="${e[0]}" cy="${e[1]}" r="5" fill="${g}"/><circle cx="${e[0]}" cy="${e[1]}" r="5" fill="${g}" stroke="#000" stroke-width="2"/></g>
   <g id="hx" visibility="hidden"><path d="M0 ${T - 14}V${B}" stroke="#9B9BA2"/><circle r="5.5" fill="#fff" stroke="#000" stroke-width="2"/></g>
   ${h.b.map((b, i) => b.l ? `<text x="${hr === "W" || hr === "J" ? x(i + .5) : Math.min(W - 40, Math.max(40, x(i + 1)))}" y="${H - 14}" text-anchor="middle" class="${(hr === "W" && b.a === today()) || (hr === "J" && i === 11) ? "on" : ""}">${b.l}</text>` : "").join("")}</svg>`;
@@ -178,13 +231,19 @@ const drawHero = anim => {
   const out = () => { $("hx")?.setAttribute("visibility", "hidden"); if ($("hv")) { $("hv").innerHTML = big(h.c); $("hl").textContent = HL[hr]; $("hd").innerHTML = delta(h); } };
   el.onpointerdown = e2 => { cancelAnimationFrame(cu); mv(e2); }; el.onpointermove = e2 => { if (e2.pointerType === "mouse" || e2.buttons) { cancelAnimationFrame(cu); mv(e2); } };
   el.onpointerup = el.onpointerleave = el.onpointercancel = out;
+  const o = heroL; heroL = { hr, P, c: h.c, W };
   if (anim) count($("hv"), h.c);
+  else if (o && o.hr === hr && o.W === W && o.P.length === P.length && o.c !== h.c && !calm()) { /* Kurve und Zahl wachsen vom alten Stand aus */
+    count($("hv"), h.c, o.c); const hc = $("hc"), hf = $("hf"), he = $("hend"), t0 = performance.now() + late;
+    const f = t => { if (!hc.isConnected) return; const k = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - t0) / 900)), 4), Q = P.map((p, i) => [p[0], o.P[i][1] + (p[1] - o.P[i][1]) * k]), c = curve(Q), z = Q[Q.length - 1]; hc.setAttribute("d", c); hf.setAttribute("d", `${c}L${z[0]},${B}L${L},${B}Z`); he.setAttribute("transform", `translate(0 ${z[1] - e[1]})`); if (k < 1) requestAnimationFrame(f); };
+    f(t0);
+  }
 };
 let cu = 0;
-const count = (el, v) => {
-  if (!el || v < 5 || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-  const t0 = performance.now(); cancelAnimationFrame(cu);
-  const f = t => { const k = Math.min(1, Math.max(0, (t - t0) / 900)); el.innerHTML = big(v * (1 - Math.pow(1 - k, 4))); if (k < 1) cu = requestAnimationFrame(f); };
+const count = (el, v, a = 0, fmt = big) => {
+  if (!el || Math.abs(v - a) < 2 || calm()) return;
+  const t0 = performance.now() + (a || fmt !== big ? late : 0); cancelAnimationFrame(cu);
+  const f = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 900)); el.innerHTML = fmt(a + (v - a) * (1 - Math.pow(1 - k, 4))); if (k < 1) cu = requestAnimationFrame(f); };
   f(t0);
 };
 
@@ -205,10 +264,11 @@ const timeline = o => {
   const flush = () => { const cols = []; g.forEach(x => { let c = cols.findIndex(e => e <= t2m(x.start)); if (c < 0) c = cols.push(0) - 1; cols[c] = end(x); L.set(x, c); }); g.forEach(x => L.set(x, [L.get(x), cols.length])); g = []; };
   o.forEach(x => { if (t2m(x.start) >= ge) flush(); g.push(x); ge = Math.max(ge, end(x)); }); flush();
   let h = ""; for (let i = a; i <= b; i++) h += `<button class="h" style="top:${y(i * 60)}px;height:${i < b ? 60 * PX : 1}px" ${i < b ? `data-a="newAt" data-t="${p2(i % 24)}:00" aria-label="Um ${i} Uhr planen"` : "tabindex=-1"}><span>${p2(i % 24)}:00</span></button>`;
-  return `<div class="tl" style="height:${y(b * 60) + 12}px">${h}<div class="lane">${o.map((x, i) => { const [c, n] = L.get(x), H = Math.max(30, x.dur) * PX - 2; return `<button class="ev ${x.log ? "dn" : ""}" data-a="open" data-k="${esc(x.key)}" style="--n:${i};top:${y(t2m(x.start))}px;height:${H}px;left:${c / n * 100}%;width:${100 / n}%">${H < 44 ? "" : ic(I[x.area])}<span><b class="ell">${esc(nameOf(x))}</b>${H < 44 ? "" : `<span class="num">${x.start} bis ${m2t(t2m(x.start) + x.dur)}</span>`}</span>${x.log ? ic(I.tick, "ok") : ""}</button>`; }).join("")}</div>${isT && nowM >= a * 60 && nowM <= b * 60 ? `<div class="nowl" style="top:${y(nowM)}px"></div>` : ""}</div>`;
+  return `<div class="tl" style="height:${y(b * 60) + 12}px">${h}<div class="lane">${o.map((x, i) => { const [c, n] = L.get(x), H = Math.max(30, x.dur) * PX - 2; return `<button class="ev ${x.log ? "dn" : ""}" data-a="open" data-k="${esc(x.key)}" style="--n:${i};top:${y(t2m(x.start))}px;height:${H}px;left:${c / n * 100}%;width:${100 / n}%">${H < 44 ? "" : ic(I[x.area])}<span><b class="ell">${esc(nameOf(x))}</b>${H < 44 ? "" : `<span class="num">${x.start} bis ${m2t(t2m(x.start) + x.dur)}</span>`}</span>${x.log ? x.log.eff ? eb(x.log.eff) : ic(I.tick, "ok") : ""}</button>`; }).join("")}</div>${isT && nowM >= a * 60 && nowM <= b * 60 ? `<div class="nowl" style="top:${y(nowM)}px"></div>` : ""}</div>`;
 };
 
 /* ---------- Säulen (Wochen/Monate), Auswahl per Tipp oder Wischen ---------- */
+const colL = {};
 const cols = (el, { b, ids, vals, min = 60, say = hm, goal: g, k, onSel }) => {
   if (!el) return;
   const W = el.clientWidth, H = 196, B = 166, T = 22, n = b.length, bw = W / n, w = Math.min(24, Math.max(4, bw - (n > 20 ? 3 : 8)));
@@ -217,6 +277,7 @@ const cols = (el, { b, ids, vals, min = 60, say = hm, goal: g, k, onSel }) => {
   el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Säulen, letzte: ${say(tot[n - 1])}"><path d="M0 ${B + .5}H${W}" stroke="rgba(255,255,255,.12)"/>${b.map((x, i) => { let s = ""; const X = i * bw + (bw - w) / 2; const h = y(tot[i]); if (h) { const hh = Math.max(1, h), q = Math.min(4, hh, w / 2); s = `<path d="M${X} ${B}v${-(hh - q)}q0 ${-q} ${q} ${-q}h${w - 2 * q}q${q} 0 ${q} ${q}v${hh - q}z"/>`; } return `<g class="k" style="--n:${i};--by:${B}px">${s}</g>`; }).join("")}
   ${g ? `<path d="M0 ${B - y(g)}H${W}" stroke="#9B9BA2" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${0}" y="${B - y(g) - 7}">Ziel ${hm(g)}</text>` : ""}
   ${b.map((x, i) => x.l ? `<text data-i="${i}" x="${Math.min(W - 22, Math.max(i ? 22 : 8, (i + .5) * bw))}" y="${H - 8}" text-anchor="middle">${x.l}</text>` : "").join("")}</svg>`;
+  const ol = colL[k]; colL[k] = tot.map(y); if (ol && ol.length === n) el.querySelectorAll("g.k").forEach((q, i) => { const c = y(tot[i]); if (c && Math.abs(c - ol[i]) > 1) an(q, [{ transform: `scaleY(${ol[i] / c})` }, { transform: "none" }], { duration: 600 }); });
   const pick = () => { el.querySelectorAll("g.k").forEach((q, i) => q.classList.toggle("on", i === sel[k])); el.querySelectorAll("text[data-i]").forEach(q => q.classList.toggle("on", +q.dataset.i === sel[k])); onSel(b[sel[k]], v[sel[k]], tot[sel[k]]); };
   const at = e => { const r = el.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / bw))); if (i !== sel[k]) { sel[k] = i; pick(); } };
   el.onpointerdown = at; el.onpointermove = e => { if (e.pointerType === "mouse" || e.buttons) at(e); }; el.tabIndex = 0;
@@ -238,16 +299,43 @@ const vStat = () => {
   ${seg("sr", sr, [["8", "8 Wochen"], ["H", "6 Monate"], ["J", "1 Jahr"]])}
   <div style="margin-top:24px"><div class="mut sm" id="sl"></div><div class="big" id="sv"></div><div class="cols" id="sc"></div></div>
   <div id="sg" style="margin-top:14px"></div>
+  <section id="se"></section>
   <section><div class="sh"><h2>Kennzahlen</h2></div><div class="card">
   ${[["Serie", "Tage ohne Ausfall", st + (st === 1 ? " Tag" : " Tage")], ["Plan eingehalten", "Letzte 28 Tage", pn ? Math.round(dn / pn * 100) + " %" : "–"], ["Pro Woche", wks > 1 ? `Schnitt aus ${wks} Wochen` : "Letzte volle Woche", avg ? hm(avg) : "–"], ["Längste Einheit", long ? ar(long.area).name + ", " + dm(long.date) : "Noch keine", long ? hm(long.min) : "–"]].map(([l, s, v]) => `<div class="row flat"><span class="t"><b class="b">${l}</b><span class="mut sm">${s}</span></span><span class="r">${v}</span></div>`).join("")}</div></section>
   <section><div class="sh"><h2>Aktive Tage</h2></div><p class="sm" id="hs" style="margin:-4px 2px 0"><b class="b">${hm(perD[hs] || 0)}</b> <span class="mut">am ${dk(hs)}</span></p><div class="heat" style="grid-template-columns:repeat(${HW},minmax(0,1fr))">${Array.from({ length: HW * 7 }, (_, i) => { const d = add(a, i); return d > t ? "<span></span>" : `<button data-a="heat" data-d="${d}" aria-pressed="${d === hs}" aria-label="${dm(d)}: ${hm(perD[d] || 0)}" style="--h:${cell(d)}"></button>`; }).join("")}</div><div class="scale">wenig${HC.map(c => `<i style="--h:${c}"></i>`).join("")}viel</div></section>
   <section><div class="card"><details><summary>Alle Werte als Tabelle</summary><div class="scroll"><table><tr><th>${sr === "J" ? "Monat" : "Woche ab"}</th>${A.map(x => `<th>${x.name}</th>`).join("")}<th>Summe</th></tr>${b.slice().reverse().map(x => `<tr><td>${x.m ? x.t : dm(x.a)}</td>${A.map(q => `<td>${nf(sum(x.a, x.b, q.id) / 60)}</td>`).join("")}<td>${nf(sum(x.a, x.b) / 60)}</td></tr>`).join("")}</table></div><p class="mut xs" style="padding:8px 0 14px">Angaben in Stunden</p></details></div></section>`;
 };
-const drawStat = () => cols($("sc"), { b: buckets(sr), ids: filt ? [filt] : A.map(a => a.id), k: "s" + sr, onSel: (x, v, t) => {
+const drawStat = anim => { drawMin(); drawEff(anim); };
+const drawMin = () => cols($("sc"), { b: buckets(sr), ids: filt ? [filt] : A.map(a => a.id), k: "s" + sr, onSel: (x, v, t) => {
   $("sl").textContent = (filt ? ar(filt).name + ", " : "") + x.t; $("sv").innerHTML = big(t);
   const all = A.map(a => sum(x.a, x.b, a.id));
   $("sg").innerHTML = A.map((a, i) => `<button class="leg ${filt && filt !== a.id ? "off" : ""}" data-a="filt" data-id="${a.id}" aria-pressed="${filt === a.id}">${ic(I[a.id])}<span class="t"><span class="lr"><span>${a.name}</span><b>${hm(all[i])}</b></span></span></button>`).join("");
 } });
+
+const DZ = [["Vormittags", 0, 12, "vor 12 Uhr"], ["Nachmittags", 12, 17, "zwischen 12 und 17 Uhr"], ["Abends", 17, 24, "ab 17 Uhr"]];
+const drawEff = anim => {
+  const el = $("se"); if (!el) return; const b = buckets(sr), all = rated(b[0].a, today(), filt), k = "e" + sr;
+  if (!S.log.some(l => l.eff)) { el.innerHTML = `<div class="sh"><h2>Effektivität</h2></div><div class="card"><div class="empty"><b>Noch keine Bewertung</b>Nach jeder Einheit fragt dich Rise, wie effektiv sie war. Hier siehst du dann den Verlauf.</div></div>`; return; }
+  const g = b.map(x => rated(x.a, x.b, filt)), v = g.map(avgE), dz = DZ.map(z => [z, all.filter(l => { const h = t2m(l.start) / 60; return h >= z[1] && h < z[2]; })]).filter(z => z[1].length > 2).sort((p, q) => avgE(q[1]) - avgE(p[1]));
+  if (sel[k] == null || v[sel[k]] == null) { sel[k] = b.length - 1; while (sel[k] > 0 && v[sel[k]] == null) sel[k]--; }
+  el.innerHTML = `<div class="sh"><h2>Effektivität</h2><span class="mut sm">deine Bewertung</span></div><div class="mut sm" id="el"></div><div class="big" id="ev"></div><div class="sm mut" id="en"></div><div class="trend" id="et"></div>
+  <div style="margin-top:14px">${A.map(a => { const q = rated(b[0].a, today(), a.id), m = avgE(q); return `<button class="leg ${filt && filt !== a.id ? "off" : ""}" data-a="filt" data-id="${a.id}" aria-pressed="${filt === a.id}">${ic(I[a.id])}<span class="t">${a.name}</span>${m ? eb(m) + `<b style="width:32px;text-align:right">${n1(m)}</b>` : `<span class="mut sm">Noch keine</span>`}</button>`; }).join("")}</div>
+  ${dz.length > 1 ? `<div class="row flat" style="border-top:1px solid var(--line)"><span class="t"><b class="b">Deine stärkste Zeit</b><span class="mut sm">${dz[0][0][0]}, ${dz[0][0][3]}</span></span><span class="r">${n1(avgE(dz[0][1]))}</span></div>` : ""}`;
+  trend($("et"), { b, v, k, anim, onSel: (x, q, i) => { $("el").textContent = (filt ? ar(filt).name + ", " : "") + x.t; $("ev").innerHTML = q == null ? `–` : `${n1(q)}<i>von 5</i>`; $("en").textContent = q == null ? "Nichts bewertet" : `aus ${g[i].length} ${g[i].length === 1 ? "Einheit" : "Einheiten"}`; } });
+};
+/* Verlauf der Bewertung: Punkte je Zeitraum, Lücken bleiben Lücken */
+const trend = (el, { b, v, k, anim, onSel }) => {
+  const W = el.clientWidth, H = 178, T = 14, B = 134, L = 58, n = b.length, bw = (W - L) / n, x = i => L + (i + .5) * bw, y = q => B - (q - 1) / 4 * (B - T), sg = [[]];
+  v.forEach((q, i) => q == null ? sg.push([]) : sg[sg.length - 1].push([x(i), y(q)]));
+  el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf der Effektivität">${[5, 3, 1].map(q => `<path d="M${L} ${y(q)}H${W}" stroke="rgba(255,255,255,${q === 1 ? .12 : .07})"/><text x="0" y="${y(q) + 4.5}">${EF[q]}</text>`).join("")}<path id="tx" stroke="#9B9BA2" d="M0 ${T - 8}V${B}"/>
+  ${sg.filter(p => p.length > 1).map(p => `<path class="${anim ? "draw" : ""}" pathLength="1" d="${curve(p)}" fill="none" stroke="${G}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}<g class="${anim ? "fadein" : ""}">${v.map((q, i) => q == null ? "" : `<circle data-i="${i}" cx="${x(i)}" cy="${y(q)}" r="${n > 14 ? 3 : 4}" fill="${G}"/>`).join("")}<circle id="tp2" r="6" fill="#fff" stroke="#000" stroke-width="2.5"/></g>
+  ${b.map((q, i) => q.l && (i === n - 1 || b[n - 1].l.length < 3 || Math.min(W - 22, x(n - 1)) - x(i) > 54) ? `<text data-i="${i}" x="${Math.min(W - 22, x(i))}" y="${H - 8}" text-anchor="middle">${q.l}</text>` : "").join("")}</svg>`;
+  const pick = () => { const i = sel[k], q = v[i], d = $("tp2"); $("tx").setAttribute("transform", `translate(${x(i)} 0)`); d.style.display = q == null ? "none" : ""; if (q != null) { d.setAttribute("cx", x(i)); d.setAttribute("cy", y(q)); } el.querySelectorAll("text[data-i]").forEach(t => t.classList.toggle("on", +t.dataset.i === i)); onSel(b[i], q, i); };
+  const at = e => { const i = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - el.getBoundingClientRect().left - L) / bw))); if (i !== sel[k]) { sel[k] = i; pick(); } };
+  el.onpointerdown = at; el.onpointermove = e => { if (e.pointerType === "mouse" || e.buttons) at(e); }; el.tabIndex = 0;
+  el.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { sel[k] = Math.max(0, Math.min(n - 1, sel[k] + d)); pick(); } };
+  pick();
+};
 
 /* ---------- ScriptForge ---------- */
 const STG = ["Idee", "Skript", "Schnitt", "Gepostet"], PLAT = ["Instagram", "TikTok", "YouTube"];
@@ -304,7 +392,7 @@ const shVid = () => `<h2>${F.id ? "Video" : "Neues Video"}</h2><div class="f"><l
 const shProj = () => `<h2>${F.id ? "Projekt" : "Neues Projekt"}</h2><div class="f"><label for="pn">Name</label><input class="in" id="pn" data-f="name" value="${esc(F.name)}" placeholder="Zum Beispiel: Launch vorbereiten" maxlength="60" autocomplete="off"></div><button class="btn" data-a="projSave">${F.id ? "Speichern" : "Anlegen"}</button>${F.id ? `<button class="btn x" data-a="projDel">Projekt löschen</button>` : ""}`;
 const shWin = () => `<h2>${F.id ? "Erfolg" : "Neuer Erfolg"}</h2><div class="f"><label for="et">Was hat geklappt?</label><input class="in" id="et" data-f="text" value="${esc(F.text)}" placeholder="Zum Beispiel: Erste zahlende Kundin" maxlength="120" autocomplete="off"></div><div class="f"><label for="ed">Datum</label><input class="in" id="ed" type="date" data-f="date" value="${F.date}" max="${today()}"></div><button class="btn" data-a="winSave">Speichern</button>${F.id ? `<button class="btn x" data-a="winDel">Löschen</button>` : ""}`;
 const XS = {
-  sfv: d => { sfv = d.v; render(true); },
+  sfv: d => { const q = "wvpe"; dir = Math.sign(q.indexOf(d.v) - q.indexOf(sfv)); sfv = d.v; render(true); },
   wk: d => { const w = S.sf.weekly.find(x => x.id === d.id); F = w ? { ...w, cnt: wCount(w, mon(today())) } : { text: "", n: 1, vid: false }; openSheet(shWk); },
   wkVid: d => { F.vid = d.v === "1"; reSheet(); },
   wkTip: d => { const t = TIP.find(x => x[0] === d.t); act("Hinzugefügt", () => S.sf.weekly.push({ id: uid(), text: t[0], n: t[1], vid: !!t[2], from: mon(today()) })); },
@@ -357,12 +445,14 @@ const vMore = () => {
 /* ---------- Bereich ---------- */
 const vArea = id => {
   const a = ar(id), t = today(), up = []; for (let i = 0; i < 14 && up.length < 4; i++) occ(add(t, i)).filter(o => o.area === id && !o.log).forEach(o => up.length < 4 && up.push(o));
+  const ls = S.log.filter(l => l.area === id).sort((x, y) => x.date + x.start < y.date + y.start ? 1 : -1).slice(0, 6), ea = avgE(rated(add(t, -83), t, id));
   const tasks = S.tasks.filter(x => x.area === id), op = tasks.filter(x => !x.done), dn = tasks.filter(x => x.done).slice(-5).reverse();
   return `<main><button class="back" data-a="pop">${ic(I.left)}Zurück</button><div class="head" style="display:flex;align-items:center;gap:14px">${ico(id)}<h1>${a.full}</h1></div>
   <div><div class="mut sm" id="al"></div><div class="big" id="av"></div><div class="cols" id="ac"></div></div>
   <div><button class="pill" data-a="free" data-id="${id}"><span class="go">${ic(I.play)}</span><span class="t"><b>Jetzt starten</b><span>Timer ohne festen Termin</span></span>${ic(I.right)}</button></div>
   ${id === "abi" ? `<section><div class="sh"><h2>Prüfungen</h2><button data-a="exam">Neu</button></div><div class="card">${S.exams.length ? S.exams.slice().sort((x, y) => x.date < y.date ? -1 : 1).map(e => `<button class="row flat tap" data-a="exam" data-id="${e.id}"><span class="t"><b class="b ell">${esc(e.name)}</b><span class="mut sm">${dl(e.date)}</span></span><span class="r">${e.date < t ? "vorbei" : inDays(e.date)}</span></button>`).join("") : `<div class="empty"><b>Noch keine Prüfung</b>Trag deine Termine ein, dann zählt Rise die Tage.</div>`}</div></section>` : ""}
   ${id === "kraft" ? `<section><div class="sh"><h2>Kraftwerte</h2><button data-a="lift">Neue Übung</button></div><div class="card">${S.lifts.length ? S.lifts.map(l => { const s = liftDays(l), q = s[s.length - 1], f = s[0]; return `<button class="row flat tap" data-a="liftOpen" data-id="${l.id}"><span class="t"><b class="b ell">${esc(l.name)}</b><span class="mut sm">${q ? kg(q.kg) + " kg × " + q.reps + ", " + dm(q.date) : "Noch kein Satz"}</span></span>${s.length > 1 ? spark(s.slice(-10).map(x => x.e), G) : ""}<span class="r">${q ? nf(Math.round(q.e)) + " kg" : ""}${s.length > 1 ? `<small>${q.e >= f.e ? "+" : "−"}${nf(Math.abs(Math.round(q.e - f.e)))} kg</small>` : ""}</span></button>`; }).join("") : `<div class="empty"><b>Noch keine Übung</b>Trag Gewicht und Wiederholungen ein und sieh deine Kurve.</div>`}</div>${S.lifts.length ? `<p class="mut xs" style="margin:10px 4px 0">Rechts: geschätztes Maximum für eine Wiederholung</p>` : ""}</section>` : ""}
+  ${ls.length ? `<section><div class="sh"><h2>Letzte Einheiten</h2><span class="mut sm">${ea ? "im Schnitt " + n1(ea) + " von 5" : ""}</span></div><div class="card">${ls.map(l => `<button class="row flat tap" data-a="open" data-k="${esc(l.ref && byKey(l.ref) ? l.ref : "L" + l.id)}"><span class="t"><b class="b ell">${esc(nameOf(l))}</b><span class="mut sm num">${l.date === t ? "Heute" : dk(l.date)} · ${hm(l.min)}</span></span>${l.eff ? eb(l.eff) : `<span class="mut sm">Bewerten</span>`}</button>`).join("")}</div></section>` : ""}
   <section><div class="sh"><h2>Aufgaben</h2><span class="mut sm">${op.length ? op.length + " offen" : ""}</span></div><div class="card">${op.concat(dn).map(taskRow).join("")}${addForm("task", id, { sf: "Zum Beispiel: Exportfehler beheben", abi: "Zum Beispiel: Analysis wiederholen", tt: "Zum Beispiel: Aufschlag üben" }[id] || "Neue Aufgabe")}</div></section>
   <section><div class="sh"><h2>Als Nächstes</h2></div><div class="card">${up.length ? up.map(o => `<button class="row flat tap" data-a="open" data-k="${esc(o.key)}"><span class="t"><b class="b ell">${esc(nameOf(o))}</b><span class="mut sm num">${o.date === t ? "Heute" : dk(o.date)} · ${o.start}</span></span><span class="r">${hm(o.dur)}</span></button>`).join("") : `<div class="empty">In den nächsten zwei Wochen ist nichts geplant.</div>`}</div></section></main>`;
 };
@@ -375,26 +465,28 @@ const drawArea = () => { if (!pushed || pushed[0] === "p") return; const id = pu
 /* ---------- Zeichnen ---------- */
 const T = [["home", "Heute", "home"], ["sf", "ScriptForge", "sf"], ["", "Neu", "plus"], ["stat", "Fortschritt", "stat"], ["more", "Mehr", "more"]];
 const render = enter => {
-  const v = $("view");
+  const v = $("view"), s1 = enter ? null : snap(v), s2 = pushed ? snap($("push")) : null;
   v.innerHTML = { home: vHome, week: vWeek, sf: vSF, stat: vStat, more: vMore }[tab]();
-  v.classList.toggle("enter", !!enter);
+  v.classList.toggle("enter", !!enter); if (enter) { v.style.setProperty("--ex", dir * 26 + "px"); v.style.setProperty("--ey", dir ? "0px" : "12px"); dir = 0; }
   $("tabs").innerHTML = T.map(([k, l, i]) => k ? `<button data-a="tab" data-v="${k}" ${k === tab || (k === "home" && tab === "week") ? 'aria-current="page"' : ""}>${ic(I[i])}${l}</button>` : `<button class="fab" data-a="new" aria-label="Neue Einheit"><span>${ic(I.plus)}</span></button>`).join("");
+  $("tabs").classList.toggle("hop", !!enter);
   if (tab === "home") drawHero(enter);
-  if (tab === "stat") drawStat();
+  if (tab === "stat") drawStat(enter);
   if (tab === "sf") drawSF();
-  if (pushed) { const h = pushed[0] === "p" ? vProj(pushed.slice(2)) : vArea(pushed); if (h) { $("push").innerHTML = h; drawArea(); } else { pushed = null; $("push").classList.remove("on"); lay(); } }
+  slide(v, true); if (s1) morph(v, s1);
+  if (pushed) { const h = pushed[0] === "p" ? vProj(pushed.slice(2)) : vArea(pushed); if (h) { $("push").innerHTML = h; drawArea(); morph($("push"), s2); } else { pushed = null; $("push").classList.remove("on"); lay(); } }
   mini();
 };
-const lay = () => { const s = $("sheet").classList.contains("on"), t = $("timer").classList.contains("on"), o = !$("ob").hidden; document.body.classList.toggle("lock", s || t || o || !!pushed); $("root").inert = s || t || o || !!pushed; $("push").inert = s || t || !pushed; $("ob").inert = s; $("sheet").inert = !s || t; $("timer").inert = !t; };
+const lay = () => { const s = $("sheet").classList.contains("on"), t = $("timer").classList.contains("on"), o = !$("ob").hidden; document.body.classList.toggle("lock", s || t || o || !!pushed); document.body.classList.toggle("pu", !!pushed); $("root").inert = s || t || o || !!pushed; $("push").inert = s || t || !pushed; $("ob").inert = s; $("sheet").inert = !s || t; $("timer").inert = !t; };
 const act = (msg, fn, und = true) => { const prev = JSON.stringify(S); fn(); save(); render(); if (sheetFn) reSheet(); if (msg) toast(msg, und && (() => { S = JSON.parse(prev); save(); render(); if (sheetFn) reSheet(); })); just = null; };
 let tt = 0, tu = null;
 const toast = (m, u) => { const e = $("toast"); tu = u; e.innerHTML = `<span>${esc(m)}</span>${u ? `<button data-a="undo">Rückgängig</button>` : `<span style="width:12px"></span>`}`; e.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("on"), u ? 4500 : 3200); };
 
 /* ---------- Blatt ---------- */
 let opener = null;
-const openSheet = fn => { if (!sheetFn) opener = document.activeElement; sheetFn = fn; $("sb").innerHTML = fn(); $("sb").scrollTop = 0; $("sheet").style.transform = ""; $("sheet").classList.add("on"); $("dim").classList.add("on"); lay(); after(); };
-const reSheet = () => { const s = $("sb").scrollTop, h = sheetFn(); if (!h) return closeSheet(); $("sb").innerHTML = h; $("sb").scrollTop = s; after(); };
-const closeSheet = () => { document.activeElement?.blur?.(); sheetFn = null; $("sheet").classList.remove("on"); $("sheet").style.transform = ""; $("dim").classList.remove("on"); lay(); opener?.isConnected && opener.focus({ preventScroll: true }); };
+const openSheet = fn => { if (!sheetFn) opener = document.activeElement; sheetFn = fn; $("sb").classList.add("fresh"); $("sb").innerHTML = fn(); $("sb").scrollTop = 0; $("sheet").style.transform = ""; $("sheet").classList.add("on"); $("dim").classList.add("on"); lay(); slide($("sb")); after(); };
+const reSheet = () => { const s = $("sb").scrollTop, h = sheetFn(); if (!h) return closeSheet(); const o = snap($("sb")); $("sb").classList.remove("fresh"); $("sb").innerHTML = h; $("sb").scrollTop = s; slide($("sb"), true); morph($("sb"), o); after(); };
+const closeSheet = () => { flush(); rq = []; document.activeElement?.blur?.(); sheetFn = null; $("sheet").classList.remove("on"); $("sheet").style.transform = ""; $("dim").classList.remove("on"); lay(); opener?.isConnected && opener.focus({ preventScroll: true }); };
 const after = () => { if (F.lift && $("lc1")) drawLift(); };
 { let y0 = null, t0 = 0, dy = 0; const g = $("grab"), s = $("sheet");
   g.onpointerdown = e => { y0 = e.clientY; t0 = e.timeStamp; dy = 0; g.setPointerCapture(e.pointerId); s.classList.add("drag"); };
@@ -407,7 +499,7 @@ const shOpen = () => {
   return `<div style="display:flex;gap:14px;align-items:center">${ico(o.area)}<div style="flex:1"><h2 style="overflow-wrap:anywhere">${esc(nameOf(o))}</h2></div></div>
   <div class="card" style="margin-top:18px">${[["Tag", o.date === today() ? "Heute" : dk(o.date)], ["Zeit", o.free ? "ab " + o.start : `${o.start} bis ${m2t(t2m(o.start) + o.dur)}`], ...(o.free ? [] : [["Geplant", hm(o.dur)]])].map(([l, v]) => `<div class="row flat"><span class="t mut">${l}</span><span class="r num">${v}</span></div>`).join("")}</div>
   ${o.note ? `<p style="margin:16px 2px 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.note)}</p>` : ""}
-  ${o.log ? `<div class="f"><span class="lb">Tatsächliche Dauer</span>${step("logmin", 0, hm(o.log.min), 5)}</div>` : ""}
+  ${o.log ? `<div class="f"><span class="lb">Tatsächliche Dauer</span>${step("logmin", 0, hm(o.log.min), 5)}</div>${o.log.pz ? `<p class="mut sm" style="margin:10px 2px 0">Dazu ${hm(o.log.pz)} Pause</p>` : ""}${rateBox(o.log)}` : ""}
   ${tk.length && !o.log ? `<div class="f"><span class="lb">Offene Aufgaben</span><div class="card">${tk.map(taskRow).join("")}</div></div>` : ""}
   ${o.free ? `<button class="btn" data-a="close">Fertig</button><button class="btn x" data-a="logDel" data-id="${o.log.id}">Eintrag löschen</button>` : `
   ${o.log ? `<button class="btn q" style="margin-top:24px" data-a="tick" data-k="${esc(o.key)}">Doch nicht erledigt</button>` : `<div class="${o.date === today() ? "pair" : ""}">${o.date === today() ? `<button class="btn" data-a="${run ? "timerOpen" : "start"}" data-k="${esc(o.key)}">${ic(I.play)}${run ? "Zum Timer" : "Starten"}</button>` : ""}<button class="btn ${o.date === today() ? "q" : ""}" ${o.date === today() ? 'style="margin-top:24px"' : ""} data-a="${fut ? "edit" : "tick"}" data-k="${esc(o.key)}">${fut ? "Bearbeiten" : ic(I.tick) + "Erledigt"}</button></div>`}
@@ -432,7 +524,7 @@ const shEdit = () => {
 const saveF = () => {
   const f = { area: F.area, title: F.title.trim(), start: F.start || "17:00", dur: F.dur, note: (F.note || "").trim() };
   if (!F.date) return toast("Wähle noch ein Datum.");
-  if (F.mode === "log") { if (F.date > today()) return toast("Dieser Tag liegt noch vor dir."); closeSheet(); return act("Eingetragen", () => S.log.push({ id: uid(), area: f.area, title: f.title, start: f.start, date: F.date, min: f.dur })); }
+  if (F.mode === "log") { if (F.date > today()) return toast("Dieser Tag liegt noch vor dir."); closeSheet(); const id = uid(); askRate(id); return act("Eingetragen", () => S.log.push({ id, area: f.area, title: f.title, start: f.start, date: F.date, min: f.dur })); }
   const ser = F.rep === "week", one = F.pid && F.series && F.scope === "one";
   if (ser && !one && !F.days.length) return toast("Wähle mindestens einen Tag.");
   const dy = [...F.days].sort(), p = S.plan.find(x => x.id === F.pid);
@@ -489,8 +581,29 @@ const el = () => { const t = S.timer; return t ? Math.max(0, Math.floor(((t.paus
 const clock = s => { const h = Math.floor(s / 3600); return (h ? h + ":" + p2(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + p2(s % 60); };
 const mini = () => { const t = S.timer, m = $("mini"); m.hidden = !t; if (t) m.innerHTML = `${ico(t.area)}<span class="b ell">${esc(t.title || ar(t.area).full)}</span><span class="num" id="mt">${clock(el())}</span>`; };
 const startT = x => { if (S.timer) { toast("Es läuft schon ein Timer."); return showT(); } S.timer = { ...x, t0: Date.now(), off: 0, pause: null, date: today(), start: m2t(new Date().getHours() * 60 + new Date().getMinutes()) }; save(); if (sheetFn) closeSheet(); render(); showT(); };
-const showT = () => { const t = S.timer; if (!t) return; if (sheetFn) closeSheet(); const a = ar(t.area); $("timer").innerHTML = `<div style="width:100%;display:flex;justify-content:space-between"><button data-a="timerHide" aria-label="Verkleinern" style="width:44px;height:44px;display:grid;place-items:center">${ic(I.down)}</button><button data-a="timerDrop" class="mut" style="min-height:44px">Verwerfen</button></div><div style="text-align:center"><p class="mut">${a.name}</p><h2 style="font-size:25px;overflow-wrap:anywhere">${esc(t.title || a.full)}</h2></div><div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94"/><circle id="rg" cx="100" cy="100" r="94" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg><div><b id="tc"></b><span class="mut" id="ts"></span></div></div><div class="tb"><button class="btn q" data-a="timerPause" id="tp"></button><button class="btn" data-a="timerDone">Beenden</button></div>`; $("timer").classList.add("on"); lay(); tick(); wake(); };
-const hideT = () => { $("timer").classList.remove("on"); lay(); };
+let fin = null;
+const openT = () => {
+  const e = $("timer"); if (e.classList.contains("on")) return lay();
+  if (tap && !calm()) { const [x, y] = tap, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); e.style.transition = "none"; an(e, [{ clipPath: `circle(25px at ${x}px ${y}px)` }, { clipPath: `circle(${R}px at ${x}px ${y}px)` }], { duration: 560, easing: "cubic-bezier(.5,0,.1,1)" }); }
+  e.classList.add("on"); lay();
+};
+const showT = () => { const t = S.timer; if (!t) return; if (sheetFn) closeSheet(); const a = ar(t.area); fin = null; $("timer").classList.remove("fn"); $("timer").innerHTML = `<div style="width:100%;display:flex;justify-content:space-between"><button data-a="timerHide" aria-label="Verkleinern" style="width:44px;height:44px;display:grid;place-items:center">${ic(I.down)}</button><button data-a="timerDrop" class="mut" style="min-height:44px">Verwerfen</button></div><div style="text-align:center"><p class="mut">${a.name}</p><h2 style="font-size:25px;overflow-wrap:anywhere">${esc(t.title || a.full)}</h2></div><div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94"/><circle id="rg" cx="100" cy="100" r="94" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg><div><b id="tc"></b><span class="mut" id="ts"></span></div></div><div class="tb"><button class="btn q" data-a="timerPause" id="tp"></button><button class="btn" data-a="timerDone">Beenden</button></div>`; openT(); tick(); wake(); };
+const hideT = () => { const e = $("timer"); e.style.transition = ""; e.getBoundingClientRect(); e.classList.remove("on"); lay(); };
+/* Abschluss: der Ring schließt sich, wird zum Haken, dann kommt die Bewertung */
+const showFin = x => {
+  const e = $("timer"), l = S.log.find(q => q.id === x.id), a = ar(l.area), r0 = e.querySelector(".ring")?.getBoundingClientRect(), off = parseFloat(getComputedStyle($("rg") || e).strokeDashoffset) || 0, all = l.date === today() && occ(l.date).every(o => o.log);
+  fin = x; e.classList.remove("paused"); e.classList.add("fn"); e.scrollTop = 0;
+  const info = [x.plan ? "Geplant " + hm(x.plan) : "", x.pz ? hm(x.pz) + " Pause" : ""].filter(Boolean).join(" · ");
+  e.innerHTML = `<div style="width:100%"><button data-a="finBack" class="mut" style="display:flex;align-items:center;gap:4px;min-height:44px;margin-left:-6px">${ic(I.left)}Timer fortsetzen</button></div>
+  <div class="fh"><div class="ring fr"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94"/><circle class="fc" cx="100" cy="100" r="94" pathLength="1" stroke-dasharray="1"/></svg><div><svg class="ft" viewBox="0 0 24 24"><path pathLength="1" d="M5.5 12.5l4.2 4.2L18.5 8"/></svg></div></div>
+  <div class="big" id="fm">${big(x.m)}</div><p class="b">${esc(nameOf(l))}</p>${info || all ? `<p class="mut sm" style="margin-top:3px">${all ? "Damit ist heute alles erledigt" : info}</p>` : ""}</div>
+  ${rateBox(l)}<div style="width:100%;max-width:400px"><button class="btn rdone ${l.eff ? "" : "q"}" style="margin:0" data-a="finDone">${l.eff ? "Fertig" : "Ohne Bewertung"}</button></div>`;
+  openT();
+  const r = e.querySelector(".ring"), q = r.getBoundingClientRect();
+  if (r0 && r0.width) an(r, [{ transform: `translate(${r0.left + r0.width / 2 - q.left - q.width / 2}px,${r0.top + r0.height / 2 - q.top - q.height / 2}px) scale(${r0.width / q.width})` }, { transform: "none" }], { duration: 760, easing: "cubic-bezier(.5,0,.1,1)" });
+  an(e.querySelector(".fc"), [{ strokeDashoffset: off }, { strokeDashoffset: 0 }], { duration: 620, easing: "cubic-bezier(.4,0,.2,1)" });
+  late = 500; count($("fm"), x.m, 0, n => big(Math.round(n))); late = 0;
+};
 const tick = () => {
   const t = S.timer; if (!t) return; const s = el();
   if ($("mt")) $("mt").textContent = clock(s);
@@ -542,6 +655,7 @@ const demo = () => {
   S.plan = [["ath", [2, 5], "16:15", 45, "Sprints und Mobility"], ["kraft", [0, 4], "17:00", 75, "Oberkörper"], ["kraft", [2], "17:15", 75, "Unterkörper"], ["abi", [0, 1, 2, 3], "15:00", 60, ""], ["abi", [6], "11:00", 120, "Klausuren üben"], ["tt", [1, 3], "18:30", 120, "Vereinstraining"], ["sf", [0, 2], "20:00", 90, ""], ["sf", [5], "14:00", 150, ""]].map(([area, d, start, dur, title], i) => ({ id: "d" + i, area, days: d, start, dur, title, note: "", from }));
   const nowM = new Date().getHours() * 60 + new Date().getMinutes();
   for (let d = from; d <= t; d = add(d, 1)) { const age = gap(d, t) / 7; S.plan.forEach(p => { if (!p.days.includes(wd(d)) || (d === t && t2m(p.start) + p.dur > Math.max(nowM, 16 * 60))) return; const wave = .1 * Math.sin(age / 3), base = p.area === "abi" ? .92 - age * .012 : p.area === "sf" ? .84 - age * .006 : .9 - age * .003; if (R() < base + wave) S.log.push({ id: "g" + S.log.length, ref: p.id + "@" + d, area: p.area, title: p.title, date: d, start: p.start, min: Math.max(20, Math.round(p.dur * (.8 + R() * .35) / 5) * 5) }); }); }
+  S.log.forEach((l, i) => { const h = (i * 7919 + 13) % 100 / 100, w = gap(l.date, t) / 7; if (w < 30 && h > .07) l.eff = Math.max(1, Math.min(5, Math.round({ ath: 3.9, kraft: 4.1, abi: 3.3, tt: 4.2, sf: 3.6 }[l.area] - Math.min(1, w * .05) + ((i * 104729 + 7) % 97 / 97 - .5) * 2.2))); });
   S.lifts = [["Bankdrücken", 60, .85], ["Kniebeuge", 80, 1.3], ["Klimmzüge mit Gewicht", 5, .6]].map(([name, kg, up], i) => ({ id: "l" + i, name, sets: Array.from({ length: 14 }, (_, j) => ({ id: "s" + i + j, date: add(t, -(13 - j) * 7 - 2), kg: Math.round((kg + up * j + (R() - .5) * 2) / 1.25) * 1.25, reps: 5 + Math.round(R() * 1.4) })) }));
   S.exams = [{ id: "x1", name: "Beispielprüfung", date: add(t, 62) }];
   const m0 = mon(t); S.sf.weekly = [["Video posten", 3, true], ["Auf Kommentare antworten", 3], ["Neue Videoideen sammeln", 1], ["Zahlen ansehen", 1]].map(([text, n, vid], i) => ({ id: "w" + i, text, n, vid: !!vid, from: add(m0, -70) }));
@@ -566,11 +680,11 @@ const doStep = (f, d) => {
 const X = {
   ...XS,
   beat: () => document.querySelectorAll("#view .mark,#ob .mark").forEach(m => { m.classList.remove("beat"); m.getBoundingClientRect(); m.classList.add("beat"); }),
-  tab: d => { if (tab === d.v) return scrollTo({ top: 0, behavior: "smooth" }); tab = d.v; if (tab === "week") day = today(); scrollTo(0, 0); render(true); },
+  tab: d => { if (tab === d.v) return scrollTo({ top: 0, behavior: "smooth" }); { const q = ["home", "week", "sf", "stat", "more"]; dir = Math.sign(q.indexOf(d.v) - q.indexOf(tab)); } tab = d.v; if (tab === "week") day = today(); scrollTo(0, 0); render(true); },
   hr: d => { hr = d.v; render(); drawHero(true); }, sr: d => { sr = d.v; render(); },
   filt: d => { filt = filt === d.id ? null : d.id; drawStat(); },
   heat: d => { heatSel = d.d; const y = scrollY; render(); scrollTo(0, y); },
-  day: d => { day = d.d; render(); }, week: d => { day = add(day, +d.n); render(true); },
+  day: d => { day = d.d; render(); }, week: d => { dir = Math.sign(+d.n); day = add(day, +d.n); render(true); },
   open: d => { F = { k: d.k }; openSheet(shOpen); }, close: () => closeSheet(), undo: () => { $("toast").classList.remove("on"); tu && tu(); },
   tick: d => {
     const o = byKey(d.k); if (!o) return;
@@ -578,8 +692,8 @@ const X = {
     if (!o.log && o.date > today()) return toast("Dieser Tag liegt noch vor dir.");
     if (o.log) return act("Wieder offen", () => { S.log = S.log.filter(l => l !== o.log); });
     if (sheetFn === shOpen) closeSheet();
-    just = o.key; const left = occ(o.date).filter(x => !x.log).length === 1 && o.date === today();
-    act(left ? "Alles erledigt. Stark." : hm(o.dur) + " " + ar(o.area).name + " geschafft", () => S.log.push({ id: uid(), ref: o.key, area: o.area, title: o.title, date: o.date, start: o.start, min: o.dur }));
+    const id = uid(); just = o.key; const left = occ(o.date).filter(x => !x.log).length === 1 && o.date === today();
+    act(left ? "Alles erledigt. Stark." : hm(o.dur) + " " + ar(o.area).name + " geschafft", () => S.log.push({ id, ref: o.key, area: o.area, title: o.title, date: o.date, start: o.start, min: o.dur })); askRate(id);
   },
   skip: d => { const o = byKey(d.k); if (!o) return; const p = S.plan.find(x => x.id === o.pid); closeSheet(); act(p.date ? "Gelöscht" : "Fällt an diesem Tag aus", () => { S.log = S.log.filter(l => l.ref !== o.key); if (p.date) S.plan = S.plan.filter(x => x !== p); else S.ov[o.key] = { del: true }; }); },
   logDel: d => { closeSheet(); act("Eintrag gelöscht", () => { S.log = S.log.filter(l => l.id !== d.id); }); },
@@ -604,7 +718,15 @@ const X = {
   setDel: d => act("Satz gelöscht", () => { const l = S.lifts.find(x => x.id === F.lift); l.sets = l.sets.filter(s => s.id !== d.id); }), liftDel: () => { const id = F.lift; closeSheet(); act("Übung gelöscht", () => { S.lifts = S.lifts.filter(x => x.id !== id); }); },
   start: d => { const o = byKey(d.k); if (o) startT({ key: o.key, area: o.area, title: o.title, dur: o.dur }); }, free: d => startT({ area: d.id, title: "", dur: 0 }),
   timerOpen: () => showT(), timerHide: hideT, timerPause: () => { const t = S.timer; if (t.pause) { t.off += Date.now() - t.pause; t.pause = null; } else t.pause = Date.now(); save(); tick(); },
-  timerDone: () => { const t = S.timer, m = Math.max(1, Math.round(el() / 60)); hideT(); try { wl?.release(); } catch (e) { } const o = t.key && byKey(t.key); if (o) just = o.key; act(hm(m) + " " + ar(t.area).name + " geschafft", () => { S.timer = null; if (o && o.log) o.log.min += m; else S.log.push({ id: uid(), ...(o ? { ref: o.key } : {}), area: t.area, title: t.title, date: t.date, start: t.start, min: m }); }); if (tab === "home" && !pushed) drawHero(true); },
+  timerDone: () => {
+    const t = S.timer; if (!t) return; const at = Date.now(), m = Math.max(1, Math.round(el() / 60)), pz = Math.round((t.off + (t.pause ? at - t.pause : 0)) / 6e4), o = t.key && byKey(t.key), prev = JSON.stringify(S), held = heroL;
+    try { wl?.release(); } catch (e) { } let id = uid(); hap();
+    act(null, () => { S.timer = null; if (o && o.log) { id = o.log.id; o.log.min += m; if (pz) o.log.pz = (o.log.pz || 0) + pz; } else S.log.push({ id, ...(o ? { ref: o.key } : {}), area: t.area, title: t.title, date: t.date, start: t.start, min: m, ...(pz ? { pz } : {}) }); });
+    showFin({ id, m, pz, at, prev, held, key: o && o.key, plan: t.dur });
+  },
+  finDone: () => { const f = fin; fin = null; clearTimeout(rt); rt = 0; hideT(); just = f.key; late = 260; if (f.held) heroL = f.held; render(); late = 0; just = null; },
+  finBack: () => { const f = fin; clearTimeout(rt); rt = 0; S = JSON.parse(f.prev); if (!S.timer.pause) S.timer.off += Date.now() - f.at; save(); render(); showT(); },
+  eff: d => setEff(d.id, +d.n), rateDone: () => { const q = rq; closeSheet(); rq = q; if (q.length) rqt = setTimeout(nextRate, 420); },
   timerDrop: () => { hideT(); act("Timer verworfen", () => { S.timer = null; }); },
   ics: async () => { if (await give("rise.ics", "text/calendar", icsText())) toast("Kalenderdatei erstellt"); }, backup: async () => { if (await give("rise-" + today() + ".json", "application/json", JSON.stringify(S))) toast("Sicherung erstellt"); }, restore: () => $("file").click(),
   wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Kraftwerte und alles aus ScriptForge sind danach weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
@@ -614,10 +736,19 @@ const X = {
   obDay: d => { const x = OB[+d.n], i = +d.i, s = $("ob").scrollTop; x.days = x.days.includes(i) ? x.days.filter(q => q !== i) : [...x.days, i].sort(); ob(); $("ob").scrollTop = s; },
   obDone: () => { S.plan = OB.filter(x => x.days.length).map(x => ({ id: uid(), title: "", note: "", from: today(), ...x })); S.ready = true; save(); $("ob").hidden = true; scrollTo(0, 0); lay(); render(true); navigator.storage?.persist?.().catch(() => { }); }
 };
-document.addEventListener("click", e => { const t = e.target.closest("[data-a]"); if (t && X[t.dataset.a]) X[t.dataset.a](t.dataset); });
+const HAP = new Set(["tick", "task", "stepTick", "wkTick", "vidNext", "start", "free", "timerPause"]);
+/* Über die Balken wischen */
+document.addEventListener("pointermove", e => { if (!e.buttons && e.pointerType === "mouse") return; const r = e.target.closest?.(".rate"); if (!r) return; const q = r.getBoundingClientRect(); setEff(r.parentNode.dataset.l, Math.max(1, Math.min(5, Math.ceil((e.clientX - q.left) / q.width * 5)))); }, { passive: true });
+/* Vom linken Rand zurückwischen */
+{ const p = $("push"), v = $("view"); let x0 = null, y0, t0, dx = 0, on = false;
+  p.addEventListener("touchstart", e => { const t = e.touches[0]; x0 = pushed && e.touches.length === 1 && t.clientX < 30 ? t.clientX : null; y0 = t.clientY; t0 = e.timeStamp; dx = 0; on = false; }, { passive: true });
+  p.addEventListener("touchmove", e => { if (x0 == null) return; const t = e.touches[0]; dx = Math.max(0, t.clientX - x0); if (!on) { if (Math.abs(t.clientY - y0) > 12 && dx < 12) { x0 = null; return; } if (dx < 8) return; on = true; p.style.transition = v.style.transition = "none"; } e.preventDefault(); p.style.transform = `translateX(${dx}px)`; v.style.transform = `translateX(${-22 * (1 - dx / innerWidth)}%)`; v.style.opacity = .45 + .55 * dx / innerWidth; }, { passive: false });
+  const end = e => { if (x0 == null) return; x0 = null; if (!on) return; p.style.transition = v.style.transition = ""; p.getBoundingClientRect(); p.style.transform = v.style.transform = v.style.opacity = ""; if (e.type === "touchend" && (dx > innerWidth * .35 || dx / Math.max(1, e.timeStamp - t0) > .5)) X.pop(); };
+  p.addEventListener("touchend", end); p.addEventListener("touchcancel", end); }
+document.addEventListener("click", e => { const t = e.target.closest("[data-a]"); if (t && X[t.dataset.a]) { if (HAP.has(t.dataset.a)) hap(); X[t.dataset.a](t.dataset); } });
 document.addEventListener("input", e => { const d = e.target.dataset; if (d.f) F[d.f] = e.target.value; if (d.ob) OB[+d.ob].start = e.target.value || "17:00"; });
 document.addEventListener("submit", e => { e.preventDefault(); const f = e.target, v = f.querySelector("input").value.trim(), id = f.dataset.id, box = f.closest("#push,#view").id; if (!v) return; act(null, () => { if (f.dataset.s === "step") S.sf.projects.find(p => p.id === id).steps.push({ id: uid(), text: v }); else S.tasks.push({ id: uid(), area: id, text: v }); }); $(box).querySelector("form.add input")?.focus(); });
-document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("timer").classList.contains("on")) hideT(); else if (sheetFn) closeSheet(); else if (pushed) X.pop(); });
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("timer").classList.contains("on")) fin ? X.finDone() : hideT(); else if (sheetFn) closeSheet(); else if (pushed) X.pop(); });
 document.addEventListener("touchstart", () => { }, { passive: true });
 { let x0 = null, y0 = 0; document.addEventListener("touchstart", e => { x0 = e.target.closest("#days") ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true }); document.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60 && Math.abs(e.changedTouches[0].clientY - y0) < 50) X.week({ n: dx < 0 ? 7 : -7 }); x0 = null; }, { passive: true }); }
 let lastDay = today();
