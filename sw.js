@@ -1,5 +1,5 @@
 // Bei jeder Änderung an den Dateien die Nummer erhöhen, damit das iPhone die neue Fassung lädt.
-const C = "takt-14";
+const C = "takt-15";
 const F = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icon-192.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("takt-") && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
