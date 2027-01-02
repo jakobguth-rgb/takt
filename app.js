@@ -33,7 +33,7 @@ const I = {
   tt: ["M15.4 14.5a6.6 6.6 0 1 0-1.4 1.3", "M9.3 15.9l7.4-7.4", "M13.4 15.4l4.6 4.6a1.4 1.4 0 0 0 2-2l-4.6-4.6", "M19.3 5a.9.9 0 1 0 1.8 0 .9.9 0 1 0-1.8 0"],
   sf: ["M4 10.5h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z", "M4 10.3l-.6-3.4 15.4-3.4.6 3.2z", "M8.6 5.8l2.2 3M13.4 4.7l2.2 3"],
   home: ["M4 11l8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z", "M9.5 20.5v-6h5v6"],
-  edit: ["M4.500 19.500l1-4.200L16 4.800a1.900 1.900 0 0 1 2.700 0l.5.5a1.900 1.900 0 0 1 0 2.700L8.700 18.500z", "M14 6.800l3.200 3.200"], vid: ["M5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.500v-11A1.5 1.5 0 0 1 5.5 5z", "M10.300 9l4.700 3-4.700 3z"], inn: ["M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z", "M12 8.300v7.400M8.300 12h7.400"], out: ["M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z", "M8.300 12h7.400"],
+  back: ["M4.500 5.500v4.500H9", "M5 10a7.500 7.500 0 1 1-.5 4.500"], edit: ["M4.500 19.500l1-4.200L16 4.800a1.900 1.900 0 0 1 2.700 0l.5.5a1.900 1.900 0 0 1 0 2.700L8.700 18.500z", "M14 6.800l3.200 3.200"], vid: ["M5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.500v-11A1.5 1.5 0 0 1 5.5 5z", "M10.300 9l4.700 3-4.700 3z"], inn: ["M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z", "M12 8.300v7.400M8.300 12h7.400"], out: ["M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z", "M8.300 12h7.400"],
   week: ["M5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5z", "M4 10h16M8.5 3v4M15.5 3v4"],
   stat: ["M4 18l5-6 4 3.5L20 7", "M15.5 7H20v4.5"],
   more: ["M4.2 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M17.8 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0"],
@@ -56,9 +56,9 @@ const mark = (c = "") => `<svg class="mark ${c}" viewBox="116 122 280 268" aria-
 /* ---------- Daten ---------- */
 const DEMO = !!document.querySelector('meta[name="takt-demo"]');
 const KEY = DEMO ? "takt-demo-7" : "takt-1";
-const blank = () => ({ v: 1, ready: false, demo: false, plan: [], ov: {}, log: [], goals: {}, exams: [], tasks: [], lifts: [], metrics: [], sess: [], games: [], tt: { age: null, few: false, pause: false, own: "", draft: [] }, timer: null, sf: { weekly: [], wlog: [], videos: [], projects: [], wins: [], money: [] } });
+const blank = () => ({ v: 1, ready: false, demo: false, plan: [], ov: {}, log: [], goals: {}, exams: [], tasks: [], lifts: [], metrics: [], trash: [], sess: [], games: [], tt: { age: null, few: false, pause: false, own: "", draft: [] }, timer: null, sf: { weekly: [], wlog: [], videos: [], projects: [], wins: [], money: [] } });
 let S = blank(), refs = new Map(), broken = false;
-const index = () => { S.sf.money ||= []; refs = new Map(S.log.filter(l => l.ref).map(l => [l.ref, l])); };
+const index = () => { S.sf.money ||= []; S.trash = (S.trash || []).filter(x => x.at > Date.now() - 2592e6).slice(-150); refs = new Map(S.log.filter(l => l.ref).map(l => [l.ref, l])); };
 const save = () => {
   index();
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -504,6 +504,8 @@ const ttMore = k => {
   <div class="card">${n.length ? n.slice(0, F.allN ? 400 : 3).map(x => `<button class="row flat tap nt" data-a="noteNew" data-n="${x.id}"><span class="t"><b class="b">${x.date === today() ? "Heute" : dk(x.date)}</b>${nTxt(x)}</span>${ic(I.right, "chev")}</button>`).join("") : `<button class="row tap" data-a="noteNew"><span class="ico">${ic(I.plus)}</span><span class="t"><b class="b">Erste Notiz schreiben</b><span class="mut sm">Was klappt, was willst du üben?</span></span></button>`}</div>${n.length > 3 && !F.allN ? `<button class="btn x" data-a="noteAll">Alle ${n.length} anzeigen</button>` : ""}</section>`;
 };
 const XT = {
+  binOpen: () => { F = {}; openSheet(shBin); },
+  binBack: d => { const t = S.trash.find(x => x.id === d.id); if (!t) return; let ok = true; hap(); act(null, () => { ok = back(t); if (ok) S.trash = S.trash.filter(x => x.id !== t.id); }); toast(ok ? "Wieder da" : "Hol zuerst den Eintrag zurück, zu dem das gehört."); },
   more: () => { F.more = true; reSheet(); }, ttMehr: () => { ttAll = true; render(); },
   gmNew: () => { F = { date: today(), t: "" }; openSheet(shGm); }, gmAge: d => { S.tt.age = d.v; save(); reSheet(); },
   gmAdd: d => {
@@ -513,7 +515,7 @@ const XT = {
     act(w ? "Gewonnen" : "Verloren", () => { if (ttrM()) ttPlay(date, [{ t, w }]); else { let g = S.games.find(x => x.date === date); if (!g) S.games.push(g = { id: uid(), date, own: null, k: null, diff: 0, list: [] }); g.list.push({ t, w }); } });
     if (t) toast(early ? `${w ? "Gewonnen" : "Verloren"}, aber vor deinem ersten TTR-Stand` : `${w ? "Gewonnen" : "Verloren"} ${sgn(d0)} · TTR ${nf(ttrL())}`, tu);
   },
-  gmDel: d => { const id = F.gid, g = S.games.find(x => x.id === id); if (g.list.length < 2) return XT.gameDel(); act("Spiel gelöscht", () => { const g = S.games.find(x => x.id === id); g.list.splice(+d.i, 1); g.diff = gSum(g); if (!gHas(g) && ttrM()) ttrM().vals = ttrM().vals.filter(x => x.g !== id); ttFlow(); }); },
+  gmDel: d => { const id = F.gid, g = S.games.find(x => x.id === id); if (g.list.length < 2) return XT.gameDel(); act("Spiel gelöscht", () => { const g = S.games.find(x => x.id === id); bin("gm", { ...g.list[+d.i], date: g.date }); g.list.splice(+d.i, 1); g.diff = gSum(g); if (!gHas(g) && ttrM()) ttrM().vals = ttrM().vals.filter(x => x.g !== id); ttFlow(); }); },
 
   ptNew: () => { if (!ttrL()) return XT.ttrNew(); F = { p: "" }; openSheet(shPt); },
   ptAdd: d => { const n = ptN(), v = ttrL() + d.v * n, t = today(); if (!n) return toast("Trag noch ein, wie viele Punkte es sind."); if (v < 100 || v > 4000) return toast("Das ergibt keinen gültigen TTR."); hap(); closeSheet(); ttGo(ttrL()); act(`TTR jetzt ${nf(v)}`, () => { const q = ttrM(), l = q.vals[q.vals.length - 1]; if (l.date === t && l.r) { l.r += d.v * n; if (!l.r) q.vals.pop(); } else ttPut({ id: uid(), date: t, v, r: d.v * n }); ttFlow(); }); },
@@ -688,7 +690,7 @@ const XS = {
       } else Object.assign(w, { text, n, vid });
     });
   },
-  wkDel: () => { const id = F.id, m = mon(today()); closeSheet(); act("Entfernt", () => { const w = S.sf.weekly.find(x => x.id === id); S.sf.wlog = S.sf.wlog.filter(l => l.w !== id || l.date < m); if (w.from < m) w.to = add(m, -7); else S.sf.weekly = S.sf.weekly.filter(x => x !== w); }); },
+  wkDel: () => { const id = F.id, m = mon(today()); closeSheet(); act("Entfernt", () => { const w = S.sf.weekly.find(x => x.id === id); bin("wk", { ...w }, { l: S.sf.wlog.filter(l => l.w === id && l.date >= m) }); S.sf.wlog = S.sf.wlog.filter(l => l.w !== id || l.date < m); if (w.from < m) w.to = add(m, -7); else S.sf.weekly = S.sf.weekly.filter(x => x !== w); }); },
   wkMinus: () => { const id = F.id; closeSheet(); act("Haken entfernt", () => dropTick(id)); },
   wkTick: d => {
     const w = S.sf.weekly.find(x => x.id === d.id), m = mon(today()), c = wCount(w, m);
@@ -721,7 +723,7 @@ const vMore = () => {
   return `<div class="head"><h1>Mehr</h1></div>${demoNote()}
   <section style="margin-top:0"><div class="sh"><h2>Wochenplan</h2><button data-a="newSer">Neu</button></div><div class="card">${ser.length ? ser.sort((a, b) => A.indexOf(ar(a.area)) - A.indexOf(ar(b.area))).map(p => `<button class="row tap" data-a="editSer" data-id="${p.id}">${ico(p.area)}<span class="t"><b class="b ell">${esc(nameOf(p))}</b><span class="mut sm num">${p.days.length === 7 ? "Täglich" : p.days.map(d => WD[d]).join(", ")} · ${hm(p.dur)}</span></span>${ic(I.right, "chev")}</button>`).join("") : `<div class="empty"><b>Noch kein fester Plan</b>Lege fest, was jede Woche wiederkommt.</div>`}</div></section>
   <section><div class="sh"><h2>Ziele</h2></div><div class="card">${link("goals", "target", "Wochenziele", hm(A.reduce((n, a) => n + goal(a.id), 0)) + " pro Woche")}${link("exam", "abi", "Prüfung eintragen", S.exams.length ? S.exams.length + (S.exams.length === 1 ? " eingetragen" : " eingetragen") : "Mit Countdown auf der Startseite")}</div></section>
-  <section><div class="sh"><h2>Daten</h2></div><div class="card">${link("ics", "cal", "In den iPhone-Kalender", "Ganztägig, mit Erinnerung um 8 Uhr")}${link("backup", "save", "Sicherung speichern", "Alles in einer Datei")}${link("restore", "load", "Sicherung laden", "Ersetzt die aktuellen Daten")}${link("wipe", "trash", "Alles löschen", "Plan, Einträge und ScriptForge")}</div><p class="mut xs" style="margin:12px 4px 0">Deine Daten liegen nur auf diesem Gerät. Sichere sie ab und zu, zum Beispiel in iCloud Drive.</p></section>`;
+  <section><div class="sh"><h2>Daten</h2></div><div class="card">${link("ics", "cal", "In den iPhone-Kalender", "Ganztägig, mit Erinnerung um 8 Uhr")}${link("binOpen", "back", "Zuletzt gelöscht", S.trash.length ? `${S.trash.length} ${S.trash.length === 1 ? "Eintrag" : "Einträge"} zum Zurückholen` : "30 Tage lang zurückholen")}${link("backup", "save", "Sicherung speichern", "Alles in einer Datei")}${link("restore", "load", "Sicherung laden", "Ersetzt die aktuellen Daten")}${link("wipe", "trash", "Alles löschen", "Plan, Einträge und ScriptForge")}</div><p class="mut xs" style="margin:12px 4px 0">Deine Daten liegen nur auf diesem Gerät. Sichere sie ab und zu, zum Beispiel in iCloud Drive.</p></section>`;
 };
 
 /* ---------- Bereich ---------- */
@@ -771,7 +773,35 @@ const render = enter => {
   mini();
 };
 const lay = () => { const s = $("sheet").classList.contains("on"), t = $("timer").classList.contains("on"), o = !$("ob").hidden; document.body.classList.toggle("lock", s || t || o || !!pushed); document.body.classList.toggle("pu", !!pushed); $("root").inert = s || t || o || !!pushed; $("push").inert = s || t || !pushed; $("ob").inert = s; $("sheet").inert = !s || (t && !fin); $("timer").inert = !t || s; document.body.classList.toggle("ov", !!fin); };
-const act = (msg, fn, und = true) => { const prev = JSON.stringify(S); fn(); save(); render(); if (sheetFn) reSheet(); if (msg) toast(msg, und && (() => { S = JSON.parse(prev); save(); render(); if (sheetFn) reSheet(); })); just = null; };
+/* Papierkorb: act() vergleicht vorher und nachher, so landet alles Gelöschte hier. 30 Tage */
+const TL = ["log", "plan", "tasks", "exams", "lifts", "metrics", "sess", "games", "sf.videos", "sf.projects", "sf.wins", "sf.money"], TN = [["metrics", "vals"], ["lifts", "sets"], ["sf.projects", "steps"]];
+const tl = (o, k) => k.split(".").reduce((q, n) => q?.[n], o) || [];
+const bin = (k, x, e) => S.trash.push({ id: uid(), at: Date.now(), k, x, ...e });
+const sweep = o => {
+  TL.forEach(k => { const has = new Set(tl(S, k).map(x => x.id)); tl(o, k).forEach(x => { if (!has.has(x.id) && !(k === "sf.wins" && x.p)) bin(k, x); }); });
+  TN.forEach(([k, n]) => tl(S, k).forEach(q => { const w = tl(o, k).find(x => x.id === q.id); if (!w || w[n].length < q[n].length) return; const has = new Set(q[n].map(x => x.id)); w[n].forEach(x => { if (!has.has(x.id) && !x.g && !x.r && !(n === "vals" && q[n].some(y => y.date === x.date))) bin(n, x, { p: q.id }); }); }));
+};
+const TD = {
+  log: x => [nameOf(x), `${hm(x.min)} · ${dk(x.date)}`], plan: x => [nameOf(x), x.date ? `Geplant für ${dk(x.date)}` : `Serie, ${hm(x.dur)}`], tasks: x => [x.text, "Aufgabe"], exams: x => [x.name, `Prüfung am ${dm(x.date)}`], lifts: x => [x.name, `Übung, ${x.sets.length} ${x.sets.length === 1 ? "Satz" : "Sätze"}`], metrics: x => [x.name, `Messwert, ${x.vals.length} ${x.vals.length === 1 ? "Wert" : "Werte"}`],
+  sess: x => [[...x.good, ...x.work].join(", ") || x.memo || "Notiz", `Notiz vom ${dm(x.date)}`], games: x => [`Spieltag ${gRes(x)}`, dk(x.date)], gm: x => [x.w ? "Gewonnenes Spiel" : "Verlorenes Spiel", dk(x.date)], "sf.videos": x => [x.title, "Video"], "sf.projects": x => [x.name, "Projekt"], "sf.wins": x => [x.text, "Erfolg"], "sf.money": x => [x.text || (x.type === "in" ? "Einnahme" : "Ausgabe"), `${eur(x.amt)} € · ${dm(x.date)}`],
+  vals: (x, t) => { const q = S.metrics.find(y => y.id === t.p); return [q ? q.name : "Messwert", `${kg(x.v)}${q?.unit ? " " + q.unit : ""} · ${dm(x.date)}`]; }, sets: (x, t) => [S.lifts.find(y => y.id === t.p)?.name || "Satz", `${kg(x.kg)} kg × ${x.reps} · ${dm(x.date)}`], steps: x => [x.text, "Projektschritt"], skip: x => [x.name, `Ausgefallen am ${dk(x.date)}`], ser: x => [x.name, "Beendete Serie"], wk: x => [x.text, "Jede Woche"]
+};
+const back = t => {
+  const { k, x } = t, put = (l, y = x) => { if (!l.some(q => q.id === y.id)) l.push(y); };
+  if (k === "log") { if (x.ref) { if (S.ov[x.ref]?.del) delete S.ov[x.ref]; S.log = S.log.filter(l => l.ref !== x.ref); } put(S.log); }
+  else if (k === "games" || k === "gm") { const l = k === "gm" ? [{ t: x.t, w: x.w }] : x.list; if (k === "games" && !S.games.some(g => g.date === x.date)) { S.games.push({ ...x, list: [], diff: 0 }); } if (ttrM()) ttPlay(x.date, l); else { let g = S.games.find(y => y.date === x.date); if (!g) S.games.push(g = { id: uid(), date: x.date, own: null, k: null, diff: 0, list: [] }); g.list.push(...l); } }
+  else if (TL.includes(k)) put(tl(S, k));
+  else if (k === "skip") { if (x.o) S.ov[x.key] = x.o; else delete S.ov[x.key]; }
+  else if (k === "ser") { const p = S.plan.find(q => q.id === x.id); if (!p) return false; p.to = x.to; }
+  else if (k === "wk") { S.sf.weekly = S.sf.weekly.filter(w => w.id !== x.id).concat(x); t.l.forEach(l => put(S.sf.wlog, l)); }
+  else {
+    const q = tl(S, { vals: "metrics", sets: "lifts", steps: "sf.projects" }[k]).find(y => y.id === t.p); if (!q) return false;
+    if (k === "vals") { if (q === ttrM()) { ttPut(x); ttFlow(); } else q.vals = q.vals.filter(y => y.date !== x.date).concat(x).sort((a, b) => a.date < b.date ? -1 : 1); } else { put(q[k]); if (k === "sets") q.sets.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); }
+  }
+  return true;
+};
+const shBin = () => { const l = S.trash.slice().reverse(); return `<h2>Zuletzt gelöscht</h2><p class="mut sm" style="margin-top:4px">Hier bleibt alles 30 Tage lang, dann verschwindet es.</p><div class="card" style="margin-top:18px">${l.length ? l.map(t => { const [a, b] = TD[t.k](t.x, t), n = gap(ds(new Date(t.at)), today()); return `<div class="row flat bn"><span class="t"><b class="b ell">${esc(a)}</b><span class="mut sm ell">${esc(b)}</span><span class="mut xs">${t.n ? t.n + ", " : ""}${n < 1 ? "heute" : n === 1 ? "gestern" : `vor ${n} Tagen`} gelöscht</span></span><button class="nx" data-a="binBack" data-id="${t.id}" aria-label="${esc(a)} zurückholen">Zurückholen</button></div>`; }).join("") : `<div class="empty"><b>Nichts gelöscht</b>Wenn du etwas löschst, kannst du es hier zurückholen.</div>`}</div><button class="btn q" data-a="close">Fertig</button>`; };
+const act = (msg, fn, und = true) => { const prev = JSON.stringify(S); fn(); sweep(JSON.parse(prev)); save(); render(); if (sheetFn) reSheet(); if (msg) toast(msg, und && (() => { S = JSON.parse(prev); save(); render(); if (sheetFn) reSheet(); })); just = null; };
 let tt = 0, tu = null;
 const toast = (m, u) => { const e = $("toast"); tu = u; e.innerHTML = `<span>${esc(m)}</span>${u ? `<button data-a="undo">Rückgängig</button>` : `<span style="width:12px"></span>`}`; e.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("on"), u ? 4500 : 3200); };
 
@@ -928,7 +958,7 @@ const icsText = () => {
 };
 $("file").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (d.v !== 1 || (d.sf && !Array.isArray(d.sf.weekly)) || (d.sf?.money && !Array.isArray(d.sf.money)) || ["metrics", "sess", "games"].some(k => d[k] && !Array.isArray(d[k])) || !Array.isArray(d.plan) || !Array.isArray(d.log)) throw 0; ask("Sicherung laden?", "Deine aktuellen Daten werden durch die Datei ersetzt.", "Ersetzen", () => { S = Object.assign(blank(), d, { ready: true }); $("ob").hidden = true; save(); render(true); lay(); toast("Sicherung geladen"); }); }
+  try { const d = JSON.parse(await f.text()); if (d.v !== 1 || (d.sf && !Array.isArray(d.sf.weekly)) || (d.sf?.money && !Array.isArray(d.sf.money)) || ["metrics", "sess", "games", "trash"].some(k => d[k] && !Array.isArray(d[k])) || !Array.isArray(d.plan) || !Array.isArray(d.log)) throw 0; ask("Sicherung laden?", "Deine aktuellen Daten werden durch die Datei ersetzt.", "Ersetzen", () => { S = Object.assign(blank(), d, { ready: true }); $("ob").hidden = true; save(); render(true); lay(); toast("Sicherung geladen"); }); }
   catch (x) { toast("Das ist keine Rise-Sicherung."); }
 };
 
@@ -989,18 +1019,18 @@ const X = {
     const o = byKey(d.k); if (!o) return;
     if (o.free) { F = { k: d.k }; return openSheet(shOpen); }
     if (!o.log && o.date > today()) return toast("Dieser Tag liegt noch vor dir.");
-    if (o.log) return act("Wieder offen", () => { S.log = S.log.filter(l => l !== o.log); });
+    if (o.log) { const id = o.log.id; return ask("Haken wirklich entfernen?", `Bei „${esc(nameOf(o))}“ sind ${hm(o.log.min)}${o.log.eff ? " und deine Bewertung" : ""} eingetragen. Das fällt dann weg. 30 Tage lang kannst du es unter „Mehr“ zurückholen.`, "Entfernen", () => act("Entfernt", () => { S.log = S.log.filter(l => l.id !== id); })); }
     if (sheetFn === shOpen) closeSheet();
     const id = uid(); just = o.key; const left = occ(o.date).filter(x => !x.log).length === 1 && o.date === today();
     act(left ? "Alles erledigt. Stark." : hm(o.dur) + " " + ar(o.area).name + " geschafft", () => S.log.push({ id, ref: o.key, area: o.area, title: o.title, date: o.date, min: o.dur })); askRate(id);
   },
-  skip: d => { const o = byKey(d.k); if (!o) return; const p = S.plan.find(x => x.id === o.pid); closeSheet(); act(p.date ? "Gelöscht" : "Fällt an diesem Tag aus", () => { S.log = S.log.filter(l => l.ref !== o.key); if (p.date) S.plan = S.plan.filter(x => x !== p); else S.ov[o.key] = { del: true }; }); },
+  skip: d => { const o = byKey(d.k); if (!o) return; const p = S.plan.find(x => x.id === o.pid); closeSheet(); act(p.date ? "Gelöscht" : "Fällt an diesem Tag aus", () => { S.log = S.log.filter(l => l.ref !== o.key); if (p.date) S.plan = S.plan.filter(x => x !== p); else { bin("skip", { name: nameOf(o), date: o.date, key: o.key, o: S.ov[o.key] || null }); S.ov[o.key] = { del: true }; } }); },
   logDel: d => { closeSheet(); act("Eintrag gelöscht", () => { S.log = S.log.filter(l => l.id !== d.id); }); },
   new: () => { F = {}; openSheet(shPlus); }, newAt: () => { F = newF({ date: day, mode: day < today() ? "log" : "plan" }); openSheet(shEdit); },
   newSer: () => { F = newF({ rep: "week", lockSer: true }); openSheet(shEdit); },
   edit: d => { const o = byKey(d.k), p = S.plan.find(x => x.id === o.pid); F = newF({ ...o, title: o.title || "", pid: p.id, date0: o.date, series: !p.date, rep: p.date ? "once" : "week", days: [...(p.days || [wd(o.date)])] }); openSheet(shEdit); },
   editSer: d => { const p = S.plan.find(x => x.id === d.id); F = newF({ ...p, pid: p.id, date: today(), date0: today(), series: true, rep: "week", scope: "all", lockSer: true, days: [...p.days] }); openSheet(shEdit); },
-  serDel: () => { const { pid, date0 } = F; closeSheet(); act("Serie beendet", () => { const p = S.plan.find(x => x.id === pid); if (p.from >= date0) S.plan = S.plan.filter(x => x !== p); else p.to = add(date0, -1); }); },
+  serDel: () => { const { pid, date0 } = F; closeSheet(); act("Serie beendet", () => { const p = S.plan.find(x => x.id === pid); if (p.from >= date0) S.plan = S.plan.filter(x => x !== p); else { bin("ser", { id: p.id, name: nameOf(p), to: p.to || null }); p.to = add(date0, -1); } }); },
   fmode: d => { F.mode = d.v; if (d.v === "log" && F.date > today()) F.date = today(); reSheet(); }, fscope: d => { F.scope = d.v; reSheet(); }, farea: d => { F.area = d.id; reSheet(); },
   frep: d => { F.rep = d.v; if (d.v === "week" && !F.days.length) F.days = [wd(F.date || today())]; reSheet(); }, fday: d => { const i = +d.i; F.days = F.days.includes(i) ? F.days.filter(x => x !== i) : [...F.days, i]; reSheet(); }, fsave: saveF,
   step: d => doStep(d.f, +d.d),
@@ -1025,11 +1055,11 @@ const X = {
     showFin({ id, m, pz, at, prev, held, key: o && o.key, plan: t.dur });
   },
   finDone: () => { const f = fin; fin = null; clearTimeout(rt); rt = 0; hideT(); just = f.key; late = 260; if (f.held) heroL = f.held; render(); late = 0; just = null; },
-  finBack: () => { const f = fin, { metrics, lifts, sess, games, tt, tasks } = S; clearTimeout(rt); rt = 0; S = Object.assign(JSON.parse(f.prev), { metrics, lifts, sess, games, tt, tasks }); { const n = sess.find(x => x.l === f.id); if (n) S.timer.note = n.id; } if (!S.timer.pause) S.timer.off += Date.now() - f.at; save(); render(); showT(); },
+  finBack: () => { const f = fin, { metrics, lifts, sess, games, tt, tasks, trash } = S; clearTimeout(rt); rt = 0; S = Object.assign(JSON.parse(f.prev), { metrics, lifts, sess, games, tt, tasks, trash }); { const n = sess.find(x => x.l === f.id); if (n) S.timer.note = n.id; } if (!S.timer.pause) S.timer.off += Date.now() - f.at; save(); render(); showT(); },
   eff: d => setEff(d.id, +d.n), rateDone: () => { const q = rq; closeSheet(); rq = q; if (q.length) rqt = setTimeout(nextRate, 420); },
-  timerDrop: () => { hideT(); act("Timer verworfen", () => { S.timer = null; }); },
+  timerDrop: () => { hideT(); act("Timer verworfen", () => { const t = S.timer, m = Math.round(el() / 60); if (m > 0) bin("log", { id: uid(), ...(t.key ? { ref: t.key } : {}), area: t.area, title: t.title, date: t.date, start: t.start, real: true, min: m }, { n: "Verworfener Timer" }); S.timer = null; }); },
   ics: async () => { if (await give("rise.ics", "text/calendar", icsText())) toast("Kalenderdatei erstellt"); }, backup: async () => { if (await give("rise-" + today() + ".json", "application/json", JSON.stringify(S))) toast("Sicherung erstellt"); }, restore: () => $("file").click(),
-  wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Messwerte, Kraftwerte, Tischtennis-Notizen und alles aus ScriptForge sind danach weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
+  wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Messwerte, Kraftwerte, Tischtennis-Notizen alles aus ScriptForge und „Zuletzt gelöscht“ sind danach endgültig weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
   askYes: () => { const f = F.fn; closeSheet(); f(); },
   endDemo: () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); },
   demo: () => { demo(); save(); $("ob").hidden = true; lay(); render(true); }, obNext: () => { obStep = 1; ob(); $("ob").scrollTop = 0; },
