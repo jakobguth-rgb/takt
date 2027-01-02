@@ -183,6 +183,9 @@ const tile = (attr, l, v, sub, g, c = "") => `<button class="tile ${c}" ${attr}>
 const demoNote = () => S.demo ? `<div class="note"><span>Beispieldaten</span><button data-a="endDemo">Eigenen Plan anlegen</button></div>` : "";
 
 /* ---------- Heute ---------- */
+/* Grüntöne der Bereiche im Diagramm, Gesamt bleibt #2FD27A. heroA: angetippter Bereich */
+const HG = { ath: "#7FA02A", kraft: "#1E7A2E", abi: "#D0F25E", tt: "#0F9B89", sf: "#95EBD9" };
+let heroA = null;
 const heroData = () => {
   const b = buckets(hr), t = today(); let c = 0;
   const pts = b.filter(x => !x.fut).map(x => (c += sum(x.a, x.b), { v: c, t: x.t }));
@@ -190,17 +193,20 @@ const heroData = () => {
   if (hr === "W") { prev = sum(add(mon(t), -7), add(t, -7)); lab = "zur Vorwoche"; }
   else { const a = b[0].a, n = gap(a, t) + 1; prev = sum(add(a, -n), add(a, -1)); lab = { M: "zu den 30 Tagen davor", Q: "zu den 13 Wochen davor", J: "zum Jahr davor" }[hr]; }
   let pc = 0; const plan = hr === "W" ? b.map(x => pc += planned(x.a).reduce((n, o) => n + o.dur, 0)) : null;
-  return { b, pts, c, prev, lab, plan };
+  const done = b.filter(x => !x.fut), by = {}; A.forEach(a => { let n = 0; by[a.id] = done.map(x => n += sum(x.a, x.b, a.id)); });
+  const end = id => by[id][done.length - 1] || 0; if (heroA && !end(heroA)) heroA = null;
+  return { b, pts, c, prev, lab, plan, by, end };
 };
 const HL = { W: "Diese Woche", M: "Letzte 30 Tage", Q: "Letzte 13 Wochen", J: "Letzte 12 Monate" };
+const hTop = h => heroA ? [`${ar(heroA).name} · ${HL[hr]}`, h.end(heroA), `<span class="mut">${Math.round(h.end(heroA) / h.c * 100)} % von insgesamt ${hm(h.c)}</span>`] : [HL[hr], h.c, delta(h)];
 const delta = h => { const d = h.c - h.prev; return !h.prev ? (h.plan ? `<span class="mut">von ${hm(h.plan[6])} geplant</span>` : `<span class="mut">insgesamt</span>`) : `<span class="${d >= 0 ? "up" : "b"}">${d >= 0 ? "+" : "−"}${hm(Math.abs(d))}</span> <span class="mut">${h.lab}</span>`; };
 const dayName = d => ({ "-1": "Gestern", 0: "Heute", 1: "Morgen" })[gap(today(), d)] || dl(d);
 const vHome = () => {
   const t = today(), m = mon(day), tm = mon(t), o = occ(day), h = heroData(), ex = S.exams.filter(e => e.date >= t).sort((a, b) => a.date < b.date ? -1 : 1)[0], w = WD.map((_, i) => add(m, i));
   const ask = S.metrics.filter(q => q.daily && !q.vals.some(v => v.date === t)), ev = o.map(x => x.log).filter(l => l && l.eff), all = o.length && o.every(x => x.log);
   return `${brand(`<span class="mut sm">${dl(t)}</span>`)}${demoNote()}<h1 class="vh">Heute</h1>
-  <div><div class="mut sm" id="hl">${HL[hr]}</div><div class="big" id="hv">${big(h.c)}</div><div class="sm" id="hd">${delta(h)}</div></div>
-  <div><div class="plot" id="hero" role="img" aria-label="Kurve: ${HL[hr]}, insgesamt ${hm(h.c)}"></div>${seg("hr", hr, [["W", "1W"], ["M", "1M"], ["Q", "3M"], ["J", "1J"]], "rng")}</div>
+  <div><div class="mut sm" id="hl">${hTop(h)[0]}</div><div class="big" id="hv">${big(hTop(h)[1])}</div><div class="sm" id="hd">${hTop(h)[2]}</div></div>
+  <div><div class="plot" id="hero" role="img" aria-label="Kurve: ${HL[hr]}, insgesamt ${hm(h.c)}"></div><div class="hk" id="hk">${A.map(a => { const v = h.end(a.id); return `<button data-a="hsel" data-id="${a.id}" aria-pressed="${heroA === a.id}" ${v ? "" : "disabled"} style="--c:${HG[a.id]}"><i></i><b>${a.name}</b><span class="mut num">${v ? hs1(v) : "–"}</span></button>`; }).join("")}</div>${seg("hr", hr, [["W", "1W"], ["M", "1M"], ["Q", "3M"], ["J", "1J"]], "rng")}</div>
   <section><div class="sh"><h2>${dayName(day)}</h2><div class="wn">${day !== t ? `<button data-a="day" data-d="${t}" class="tx">Heute</button>` : ""}<button data-a="week" data-n="-7" aria-label="Woche zurück">${ic(I.left)}</button><button data-a="week" data-n="7" aria-label="Woche vor">${ic(I.right)}</button></div></div>
   <div class="days" id="days">${w.map((d, i) => { const q = occ(d), p = q.reduce((n, x) => n + (x.free ? 0 : x.dur), 0), n = q.reduce((n, x) => n + (x.log ? x.log.min : 0), 0); return `<button data-a="day" data-d="${d}" class="${d === t ? "now" : ""} ${p || n ? "" : "non"}" aria-pressed="${d === day}" aria-label="${dl(d)}, geplant ${hm(p)}, geschafft ${hm(n)}">${WD[i]}<em>${rg(q.length && q.every(x => x.log) ? 1 : p ? Math.min(.97, n / p) : 0)}<span>${pd(d).getDate()}</span></em></button>`; }).join("")}</div>
   <div class="card">${o.map(row).join("")}<button class="row addr" data-a="newAt"><span class="ico">${ic(I.plus)}</span><span class="t"><b>${o.length ? "Einheit hinzufügen" : day < t ? "Nichts eingetragen. Etwas nachtragen?" : "Nichts geplant. Einheit hinzufügen?"}</b></span></button></div>
@@ -225,27 +231,34 @@ const curve = p => {
 let heroL = null, late = 0;
 const drawHero = anim => {
   const el = $("hero"); if (!el) return;
-  const h = heroData(), W = el.clientWidth, H = 176, T = 26, B = 138, n = h.b.length, L = 16, R = 16;
-  const top = Math.max(60, h.c, h.plan ? h.plan[6] : 0), x = i => L + i / n * (W - L - R), y = v => B - v / top * (B - T);
+  const h = heroData(), W = el.clientWidth, H = 208, T = 26, B = 170, n = h.b.length, L = 16, R = 16;
+  /* Liegt der Plan weit über dem Stand, rückt die Skala in festen Stufen näher, der Plan läuft dann oben hinaus */
+  const pt = h.plan ? h.plan[6] : 0, zo = !h.c || h.c >= pt * .5 ? 1 : h.c < pt * .22 ? .32 : .6, top = Math.max(60, h.c, pt * zo), cut = pt > top, x = i => L + i / n * (W - L - R), y = v => B - v / top * (B - T);
   const P = [[x(0), B], ...h.pts.map((p, i) => [x(i + 1), y(p.v)])], e = P[P.length - 1], line = curve(P), g = "#2FD27A";
   const pl = h.plan && h.plan[6] ? curve([[x(0), B], ...h.plan.map((v, i) => [x(i + 1), y(v)])]) : "";
-  const ly = pl ? y(h.plan[6]) : 0;
-  el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g}" stop-opacity=".28"/><stop offset="1" stop-color="${g}" stop-opacity="0"/></linearGradient></defs>
+  const ly = pl ? Math.max(T - 4, y(h.plan[6])) : 0;
+  /* Bereichslinien beginnen erst dort, wo Zeit dazukommt */
+  const AP = A.filter(a => h.end(a.id)).map(a => { const v = [0, ...h.by[a.id]], i0 = v.findIndex(q => q) - 1; return { id: a.id, i0, v, p: v.map((q, i) => [x(i), y(q)]) }; }), sh = a => a.p.slice(a.i0), dim = id => heroA && heroA !== id ? " dim" : "";
+  const ae = heroA ? AP.find(a => a.id === heroA).p[P.length - 1] : e, ac = heroA ? HG[heroA] : g;
+  el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g}" stop-opacity=".28"/><stop offset="1" stop-color="${g}" stop-opacity="0"/></linearGradient><clipPath id="hp"><rect x="0" y="${T - 5}" width="${W}" height="${B - T + 7}"/></clipPath></defs>
   <path d="M${L} ${B}H${W - R}" stroke="rgba(255,255,255,.12)"/>
-  ${pl ? `<path class="${anim ? "fadein" : ""}" d="${pl}" fill="none" stroke="#6F6F77" stroke-width="1.5" stroke-dasharray="6 4"/><text class="${anim ? "fadein" : ""}" x="${W - R}" y="${ly - 10}" text-anchor="end">Plan ${hm(h.plan[6])}</text>` : ""}
-  <path class="${anim ? "fadein" : ""}" id="hf" d="${line}L${e[0]},${B}L${L},${B}Z" fill="url(#hg)"/><path id="hc" class="${anim ? "draw" : ""}" pathLength="1" d="${line}" fill="none" stroke="${g}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <g class="${anim ? "fadein" : ""}" id="hend"><circle class="pulse" cx="${e[0]}" cy="${e[1]}" r="5" fill="${g}"/><circle cx="${e[0]}" cy="${e[1]}" r="5" fill="${g}" stroke="#000" stroke-width="2"/></g>
+  ${pl ? `<g clip-path="url(#hp)"><path class="${anim ? "fadein" : ""}" d="${pl}" fill="none" stroke="#6F6F77" stroke-width="1.5" stroke-dasharray="6 4"/></g>` : ""}
+  ${AP.map(a => `<g class="ha${dim(a.id)}${heroA === a.id ? " on" : ""}" data-h="${a.id}"><path class="${anim ? "draw" : ""}" pathLength="1" d="${curve(sh(a))}" fill="none" stroke="${HG[a.id]}" stroke-linecap="round" stroke-linejoin="round"/></g>`).join("")}
+  <g class="hg${heroA ? " dim" : ""}"><path class="${anim ? "fadein" : ""}" id="hf" d="${line}L${e[0]},${B}L${L},${B}Z" fill="url(#hg)"/><path id="hc" class="${anim ? "draw" : ""}" pathLength="1" d="${line}" fill="none" stroke="${g}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g class="${anim ? "fadein" : ""}" id="hend"><circle class="pulse" cx="${ae[0]}" cy="${ae[1]}" r="5" fill="${ac}"/><circle cx="${ae[0]}" cy="${ae[1]}" r="5" fill="${ac}" stroke="#000" stroke-width="2"/></g>
+  ${pl ? `<text class="halo ${anim ? "fadein" : ""}" x="${W - R}" y="${ly - 10}" text-anchor="end">Plan ${hm(h.plan[6])}${cut ? " ↑" : ""}</text>` : ""}
   <g id="hx" visibility="hidden"><path d="M0 ${T - 14}V${B}" stroke="#9B9BA2"/><circle r="5.5" fill="#fff" stroke="#000" stroke-width="2"/></g>
   ${h.b.map((b, i) => b.l ? `<text x="${hr === "W" || hr === "J" ? x(i + .5) : Math.min(W - 40, Math.max(40, x(i + 1)))}" y="${H - 14}" text-anchor="middle" class="${(hr === "W" && b.a === today()) || (hr === "J" && i === 11) ? "on" : ""}">${b.l}</text>` : "").join("")}</svg>`;
-  const mv = e2 => { const r = el.getBoundingClientRect(), i = Math.max(1, Math.min(P.length - 1, Math.round((e2.clientX - r.left - L) / (W - L - R) * n))), q = h.pts[i - 1], hx = $("hx"); hx.setAttribute("visibility", "visible"); hx.children[0].setAttribute("transform", `translate(${P[i][0]} 0)`); hx.children[1].setAttribute("transform", `translate(${P[i]})`); $("hv").innerHTML = big(q.v); $("hl").textContent = q.t; $("hd").innerHTML = `<span class="mut">davon ${hm(q.v - (i > 1 ? h.pts[i - 2].v : 0))} ${{ W: "an diesem Tag", M: "an diesem Tag", Q: "in dieser Woche", J: "in diesem Monat" }[hr]}</span>`; };
-  const out = () => { $("hx")?.setAttribute("visibility", "hidden"); if ($("hv")) { $("hv").innerHTML = big(h.c); $("hl").textContent = HL[hr]; $("hd").innerHTML = delta(h); } };
+  const keys = i => document.querySelectorAll("#hk button").forEach(k => { const v = (i == null ? h.end(k.dataset.id) : h.by[k.dataset.id][i]) || 0; k.lastChild.textContent = v ? hs1(v) : "–"; });
+  const mv = e2 => { const r = el.getBoundingClientRect(), i = Math.max(1, Math.min(P.length - 1, Math.round((e2.clientX - r.left - L) / (W - L - R) * n))), q = h.pts[i - 1], hx = $("hx"); hx.setAttribute("visibility", "visible"); hx.children[0].setAttribute("transform", `translate(${P[i][0]} 0)`); hx.children[1].setAttribute("transform", `translate(${heroA ? AP.find(a => a.id === heroA).p[i] : P[i]})`); const at = j => j < 1 ? 0 : heroA ? h.by[heroA][j - 1] : h.pts[j - 1].v; $("hv").innerHTML = big(at(i)); $("hl").textContent = (heroA ? ar(heroA).name + " · " : "") + q.t; keys(i - 1); $("hd").innerHTML = `<span class="mut">davon ${hm(at(i) - at(i - 1))} ${{ W: "an diesem Tag", M: "an diesem Tag", Q: "in dieser Woche", J: "in diesem Monat" }[hr]}</span>`; };
+  const out = () => { $("hx")?.setAttribute("visibility", "hidden"); if ($("hv")) { const q = hTop(h); $("hv").innerHTML = big(q[1]); $("hl").textContent = q[0]; $("hd").innerHTML = q[2]; keys(); } };
   el.onpointerdown = e2 => { cancelAnimationFrame(cu); mv(e2); }; el.onpointermove = e2 => { if (e2.pointerType === "mouse" || e2.buttons) { cancelAnimationFrame(cu); mv(e2); } };
   el.onpointerup = el.onpointerleave = el.onpointercancel = out;
-  const o = heroL; heroL = { hr, P, c: h.c, W };
-  if (anim) count($("hv"), h.c);
+  const o = heroL; heroL = { hr, P, c: h.c, W, AP, top, hv: hTop(h)[1], ha: heroA };
+  if (anim) count($("hv"), hTop(h)[1]);
   else if (o && o.hr === hr && o.W === W && o.P.length === P.length && o.c !== h.c && !calm()) { /* Kurve und Zahl wachsen vom alten Stand aus */
-    count($("hv"), h.c, o.c); const hc = $("hc"), hf = $("hf"), he = $("hend"), t0 = performance.now() + late;
-    const f = t => { if (!hc.isConnected) return; const k = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - t0) / 900)), 4), Q = P.map((p, i) => [p[0], o.P[i][1] + (p[1] - o.P[i][1]) * k]), c = curve(Q), z = Q[Q.length - 1]; hc.setAttribute("d", c); hf.setAttribute("d", `${c}L${z[0]},${B}L${L},${B}Z`); he.setAttribute("transform", `translate(0 ${z[1] - e[1]})`); if (k < 1) requestAnimationFrame(f); };
+    if (o.ha === heroA) count($("hv"), hTop(h)[1], o.hv); const re = v => B - (B - v) * o.top / top, ga = AP.map(a => [a, el.querySelector(`[data-h=${a.id}] path`), o.AP.find(q => q.id === a.id)]); const hc = $("hc"), hf = $("hf"), he = $("hend"), t0 = performance.now() + late;
+    const f = t => { if (!hc.isConnected) return; const k = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - t0) / 900)), 4), mix = (p, i, w) => { const f0 = w ? re(w[i][1]) : B; return [p[0], f0 + (p[1] - f0) * k]; }, Q = P.map((p, i) => mix(p, i, o.P)), c = curve(Q), z = Q[Q.length - 1]; hc.setAttribute("d", c); hf.setAttribute("d", `${c}L${z[0]},${B}L${L},${B}Z`); ga.forEach(([a, n, w]) => { const q = a.p.map((p, i) => mix(p, i, w?.p)); n.setAttribute("d", curve(q.slice(a.i0))); if (a.id === heroA) he.setAttribute("transform", `translate(0 ${q[q.length - 1][1] - ae[1]})`); }); if (!heroA) he.setAttribute("transform", `translate(0 ${z[1] - e[1]})`); if (k < 1) requestAnimationFrame(f); };
     f(t0);
   }
 };
@@ -1010,7 +1023,8 @@ const X = {
   ...XS, ...XM, ...XT, ...XG,
   beat: () => document.querySelectorAll("#view .mark,#ob .mark").forEach(m => { m.classList.remove("beat"); m.getBoundingClientRect(); m.classList.add("beat"); }),
   tab: d => { if (tab === d.v) { if (tab === "home" && day !== today()) { day = today(); render(); } return scrollTo({ top: 0, behavior: "smooth" }); } { const q = ["home", "stat", "sf", "more"]; dir = Math.sign(q.indexOf(d.v) - q.indexOf(tab)); } tab = d.v; day = today(); scrollTo(0, 0); render(true); },
-  hr: d => { hr = d.v; render(); drawHero(true); }, sr: d => { sr = d.v; render(); },
+  hr: d => { hr = d.v; render(); drawHero(true); },
+  hsel: d => { heroA = heroA === d.id ? null : d.id; hap(); cancelAnimationFrame(cu); render(); an($("hv"), [{ opacity: .2 }, { opacity: 1 }], { duration: 260 }); const p = heroA && document.querySelector(`#hero [data-h=${heroA}] path`); if (p) p.classList.add("draw"); }, sr: d => { sr = d.v; render(); },
   filt: d => { filt = filt === d.id ? null : d.id; drawStat(); },
   heat: d => { heatSel = d.d; const y = scrollY; render(); scrollTo(0, y); },
   day: d => { day = d.d; render(); }, week: d => { day = add(day, +d.n); render(); an($("days"), [{ opacity: 0, transform: `translateX(${Math.sign(d.n) * 50}px)` }, { opacity: 1, transform: "none" }]); },
