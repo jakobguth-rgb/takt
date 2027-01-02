@@ -172,7 +172,8 @@ const link = (a, i, t, s, r = "") => `<button class="row tap" data-a="${a}"><spa
 const seg = (a, cur, list, c = "") => `<div class="seg ${c}">${list.map(([v, l]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join("")}</div>`;
 const step = (f, v, txt, d) => `<div class="st"><button type="button" data-a="step" data-f="${f}" data-d="${-d}" aria-label="weniger">−</button><output>${txt}</output><button type="button" data-a="step" data-f="${f}" data-d="${d}" aria-label="mehr">+</button></div>`;
 const days = (a, on, x = "") => `<div class="wd">${WD.map((w, i) => `<button data-a="${a}" data-i="${i}" ${x} aria-pressed="${on.includes(i)}" aria-label="${WL[i]}">${w}</button>`).join("")}</div>`;
-const brand = (x = "") => `<div class="brand"><button data-a="beat" aria-label="Rise">${mark(just ? "beat" : "")}<b>Rise</b></button>${x}</div>`;
+const brand = (x = "", a = "beat") => `<div class="brand"><button data-a="${a}" aria-label="${{ side: "Rise, Menü öffnen", sideOff: "Rise, Menü schließen" }[a] || "Rise"}" ${a === "side" ? 'aria-haspopup="dialog"' : ""}>${mark(just ? "beat" : "")}<b>Rise</b>${a === "beat" ? "" : ic(I.right, a === "sideOff" ? "bc on" : "bc")}</button>${x}</div>`;
+const topB = t => brand(`<h1 class="pt">${t}</h1>`, "side");
 const quick = l => `<div class="ars qk">${l.map(([a, i, t, x = ""]) => `<button data-a="${a}" ${x}><span class="ico">${ic(I[i])}</span>${t}</button>`).join("")}</div>`;
 const moreB = t => F.more || F.id ? "" : `<button class="btn x" data-a="more">${t}</button>`;
 const area5 = (act, cur, me) => `<div class="ars ${me ? "six" : ""}">${(me ? MA : A).map(x => `<button data-a="${act}" data-id="${x.id}" ${cur == null ? "" : `aria-pressed="${x.id === cur}"`}><span class="ico">${ic(I[x.id])}</span>${x.name === "ScriptForge" ? "Script&shy;Forge" : x.name === "Tischtennis" ? "Tisch&shy;tennis" : x.name}</button>`).join("")}</div>`;
@@ -205,7 +206,7 @@ const dayName = d => ({ "-1": "Gestern", 0: "Heute", 1: "Morgen" })[gap(today(),
 const vHome = () => {
   const t = today(), m = mon(day), tm = mon(t), o = occ(day), h = heroData(), ex = S.exams.filter(e => e.date >= t).sort((a, b) => a.date < b.date ? -1 : 1)[0], w = WD.map((_, i) => add(m, i));
   const ask = S.metrics.filter(q => q.daily && !q.vals.some(v => v.date === t)), ev = o.map(x => x.log).filter(l => l && l.eff), all = o.length && o.every(x => x.log);
-  return `${brand(`<span class="mut sm">${dl(t)}</span>`)}${demoNote()}<h1 class="vh">Heute</h1>
+  return `${brand(`<span class="mut sm">${dl(t)}</span>`, "side")}${demoNote()}<h1 class="vh">Heute</h1>
   <div><div class="mut sm" id="hl">${hTop(h)[0]}</div><div class="big" id="hv">${big(hTop(h)[1])}</div><div class="sm" id="hd">${hTop(h)[2]}</div></div>
   <div><div class="plot" id="hero" role="img" aria-label="Kurve: ${HL[hr]}, insgesamt ${hm(h.c)}"></div><div class="hk" id="hk">${A.map(a => { const v = h.end(a.id); return `<button data-a="hsel" data-id="${a.id}" aria-pressed="${heroA === a.id}" ${v ? "" : "disabled"} style="--c:${HG[a.id]}"><i></i><b>${a.name}</b><span class="mut num">${v ? hs1(v) : "–"}</span></button>`; }).join("")}</div>${seg("hr", hr, [["W", "1W"], ["M", "1M"], ["Q", "3M"], ["J", "1J"]], "rng")}</div>
   <section><div class="sh"><h2>${dayName(day)}</h2><div class="wn">${day !== t ? `<button data-a="day" data-d="${t}" class="tx">Heute</button>` : ""}<button data-a="week" data-n="-7" aria-label="Woche zurück">${ic(I.left)}</button><button data-a="week" data-n="7" aria-label="Woche vor">${ic(I.right)}</button></div></div>
@@ -248,7 +249,7 @@ const drawHero = anim => {
   ${AP.map(a => `<g class="ha${dim(a.id)}${heroA === a.id ? " on" : ""}" data-h="${a.id}"><path class="${anim ? "draw" : ""}" pathLength="1" d="${curve(sh(a))}" fill="none" stroke="${HG[a.id]}" stroke-linecap="round" stroke-linejoin="round"/></g>`).join("")}
   <g class="hg${heroA ? " dim" : ""}"><path class="${anim ? "fadein" : ""}" id="hf" d="${line}L${e[0]},${B}L${L},${B}Z" fill="url(#hg)"/><path id="hc" class="${anim ? "draw" : ""}" pathLength="1" d="${line}" fill="none" stroke="${g}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></g>
   <g class="${anim ? "fadein" : ""}" id="hend"><circle class="pulse" cx="${ae[0]}" cy="${ae[1]}" r="5" fill="${ac}"/><circle cx="${ae[0]}" cy="${ae[1]}" r="5" fill="${ac}" stroke="#000" stroke-width="2"/></g>
-  ${pl ? `<text class="halo ${anim ? "fadein" : ""}" x="${W - R}" y="${ly - 10}" text-anchor="end">Plan ${hm(h.plan[6])}${cut ? " ↑" : ""}</text>` : ""}
+  ${pl ? `<text aria-hidden="true" class="halo ${anim ? "fadein" : ""}" x="${W - R}" y="${ly - 10}" text-anchor="end">Plan ${hm(h.plan[6])}${cut ? " ↑" : ""}</text><text class="${anim ? "fadein" : ""}" x="${W - R}" y="${ly - 10}" text-anchor="end">Plan ${hm(h.plan[6])}${cut ? " ↑" : ""}</text>` : ""}
   <g id="hx" visibility="hidden"><path d="M0 ${T - 14}V${B}" stroke="#9B9BA2"/><circle r="5.5" fill="#fff" stroke="#000" stroke-width="2"/></g>
   ${h.b.map((b, i) => b.l ? `<text x="${hr === "W" || hr === "J" ? x(i + .5) : Math.min(W - 40, Math.max(40, x(i + 1)))}" y="${H - 14}" text-anchor="middle" class="${(hr === "W" && b.a === today()) || (hr === "J" && i === 11) ? "on" : ""}">${b.l}</text>` : "").join("")}</svg>`;
   const keys = i => document.querySelectorAll("#hk button").forEach(k => { const v = (i == null ? h.end(k.dataset.id) : h.by[k.dataset.id][i]) || 0; k.lastChild.textContent = v ? hs1(v) : "–"; });
@@ -296,7 +297,7 @@ const HC = ["#1C1C1F", "#0f4a2c", "#15773f", "#20a55c", "#2FD27A"];
 let stv = "o";
 const rngS = () => seg("sr", sr, [["8", "8 Wochen"], ["H", "6 Monate"], ["J", "1 Jahr"]], "rng");
 const vStat = () => {
-  const t = today(), m = mon(t), perD = {}, top = `<div class="head"><h1>Fortschritt</h1></div>${seg("stv", stv, [["o", "Überblick"], ["z", "Zeit"], ["e", "Effektiv"], ["m", "Werte"]])}`;
+  const t = today(), m = mon(t), perD = {}, top = `${topB("Fortschritt")}${seg("stv", stv, [["o", "Überblick"], ["z", "Zeit"], ["e", "Effektiv"], ["m", "Werte"]])}`;
   S.log.forEach(l => perD[l.date] = (perD[l.date] || 0) + l.min);
   const first = S.log.reduce((q, l) => l.date < q ? l.date : q, t), wks = Math.max(1, Math.min(8, Math.floor(gap(mon(first), m) / 7))), avg = first < m ? sum(add(m, -7 * wks), add(m, -1)) / wks : 0;
   if (stv === "o") {
@@ -502,7 +503,7 @@ const shGame = () => { const g = S.games.find(x => x.id === F.gid); if (!g) retu
 const gmD = w => { const t = tv(F.t), own = gOwn(F.date); if (!t || !own || !S.tt.age) return null; const g = S.games.find(x => x.date === F.date), h = { own: g?.own || own, k: g?.k || ttK(), list: [...(g ? g.list : []), { t, w }] }; return gSum(h) - (g ? gSum({ ...h, list: g.list }) : 0); };
 const gmD0 = (t, w, date) => { const o = F; F = { t: String(t || ""), date }; const d = t ? gmD(w) : 0; F = o; return d; };
 /* Nach dem Eintragen zur Kurve, sie wächst sichtbar weiter */
-const ttGo = v => { ttSel = null; ttFrom = v; ttAn = true; if (pushed === "tt") $("push").scrollTo({ top: 0, behavior: "smooth" }); };
+const ttGo = v => { ttSel = null; ttFrom = v; ttAn = true; if (tab === "tt") scrollTo({ top: 0, behavior: "smooth" }); };
 const gmTxt = w => { const d = gmD(w); return (w ? "Gewonnen" : "Verloren") + (d == null ? "" : `<small>${sgn(d)} ${Math.abs(d) === 1 ? "Punkt" : "Punkte"}</small>`); };
 const gmOut = () => { if ($("g1")) { $("g1").innerHTML = gmTxt(1); $("g0").innerHTML = gmTxt(0); } };
 const shGm = () => {
@@ -723,7 +724,7 @@ const vSF = () => {
     const w = sf.wins.slice().sort((a, b) => a.date < b.date ? 1 : -1);
     h += `<section><div class="sh"><h2>${w.length ? w.length + (w.length === 1 ? " Erfolg" : " Erfolge") : "Erfolge"}</h2></div><div class="wins">${w.map(x => `<button data-a="win" data-id="${x.id}"><b class="b">${esc(x.text)}</b><span class="mut sm">${dm(x.date)} ${x.date.slice(0, 4)}</span></button>`).join("")}</div>${w.length ? "" : `<div class="card"><div class="empty"><b>Halte fest, was geklappt hat</b>Der erste Nutzer, ein starkes Video, ein fertiges Feature. Abgeschlossene Projekte landen von selbst hier.</div></div>`}</section>`;
   }
-  return `<div class="head" style="margin-bottom:20px"><h1>ScriptForge</h1></div>${quick([["vid", "vid", "Video"], ["moNew", "inn", "Einnahme", 'data-v="in"'], ["moNew", "out", "Ausgabe", 'data-v="out"'], ["win", "star", "Erfolg"]])}${seg("sfv", sfv, [["w", "Woche"], ["v", "Videos"], ["p", "Projekte"], ["g", "Geld"]])}${h}`;
+  return `${topB("ScriptForge")}${quick([["vid", "vid", "Video"], ["moNew", "inn", "Einnahme", 'data-v="in"'], ["moNew", "out", "Ausgabe", 'data-v="out"'], ["win", "star", "Erfolg"]])}${seg("sfv", sfv, [["w", "Woche"], ["v", "Videos"], ["p", "Projekte"], ["g", "Geld"]])}${h}`;
 };
 const drawSF = () => {
   drawMo(); if (!$("fc")) return; const b = buckets("8"), m = mon(today()), wk = x => x.a === m ? "Diese Woche" : x.t;
@@ -788,7 +789,7 @@ const dropTick = id => { const m = mon(today()), l = S.sf.wlog.filter(x => x.w =
 /* ---------- Mehr ---------- */
 const vMore = () => {
   const ser = S.plan.filter(p => !p.date && (!p.to || p.to >= today()));
-  return `<div class="head"><h1>Mehr</h1></div>${demoNote()}
+  return `${brand("", "sideOff")}${demoNote()}
   <section style="margin-top:0"><div class="sh"><h2>Wochenplan</h2><button data-a="newSer">Neu</button></div><div class="card">${ser.length ? ser.sort((a, b) => A.indexOf(ar(a.area)) - A.indexOf(ar(b.area))).map(p => `<button class="row tap" data-a="editSer" data-id="${p.id}">${ico(p.area)}<span class="t"><b class="b ell">${esc(nameOf(p))}</b><span class="mut sm num">${p.days.length === 7 ? "Täglich" : p.days.map(d => WD[d]).join(", ")} · ${hm(p.dur)}</span></span>${ic(I.right, "chev")}</button>`).join("") : `<div class="empty"><b>Noch kein fester Plan</b>Lege fest, was jede Woche wiederkommt.</div>`}</div></section>
   <section><div class="sh"><h2>Ziele</h2></div><div class="card">${link("goals", "target", "Wochenziele", hm(A.reduce((n, a) => n + goal(a.id), 0)) + " pro Woche")}${link("exam", "abi", "Prüfung eintragen", S.exams.length ? S.exams.length + (S.exams.length === 1 ? " eingetragen" : " eingetragen") : "Mit Countdown auf der Startseite")}</div></section>
   <section><div class="sh"><h2>Daten</h2></div><div class="card">${link("ics", "cal", "In den iPhone-Kalender", "Ganztägig, mit Erinnerung um 8 Uhr")}${link("binOpen", "back", "Zuletzt gelöscht", S.trash.length ? `${S.trash.length} ${S.trash.length === 1 ? "Eintrag" : "Einträge"} zum Zurückholen` : "30 Tage lang zurückholen")}${link("backup", "save", "Sicherung speichern", "Alles in einer Datei")}${link("restore", "load", "Sicherung laden", "Ersetzt die aktuellen Daten")}${link("wipe", "trash", "Alles löschen", "Plan, Einträge und ScriptForge")}</div><p class="mut xs" style="margin:12px 4px 0">Deine Daten liegen nur auf diesem Gerät. Sichere sie ab und zu, zum Beispiel in iCloud Drive.</p></section>`;
@@ -803,12 +804,12 @@ const vArea = id => {
   const todo = `<section><div class="sh"><h2>${id === "tt" ? "Das will ich üben" : "Aufgaben"}</h2><span class="mut sm">${op.length ? op.length + " offen" : ""}</span></div><div class="card">${op.concat(dn).map(taskRow).join("")}${addForm("task", id, { sf: "Zum Beispiel: Exportfehler beheben", abi: "Zum Beispiel: Analysis wiederholen", tt: "Zum Beispiel: kurzer Aufschlag" }[id] || "Neue Aufgabe")}</div></section>`;
   const last = `${ls.length ? `<section><div class="sh"><h2>Letzte Einheiten</h2><span class="mut sm">${ea ? "im Schnitt " + n1(ea) + " von 5" : ""}</span></div><div class="card">${ls.map(l => `<button class="row flat tap" data-a="open" data-k="${esc(l.ref && byKey(l.ref) ? l.ref : "L" + l.id)}"><span class="t"><b class="b ell">${esc(nameOf(l))}</b><span class="mut sm num">${l.date === t ? "Heute" : dk(l.date)} · ${hm(l.min)}</span></span>${l.eff ? eb(l.eff) : `<span class="mut sm">Bewerten</span>`}</button>`).join("")}</div></section>` : ""}`;
   const next = `<section><div class="sh"><h2>Als Nächstes</h2></div><div class="card">${up.length ? up.map(o => `<button class="row flat tap" data-a="open" data-k="${esc(o.key)}"><span class="t"><b class="b ell">${esc(nameOf(o))}</b><span class="mut sm num">${o.date === t ? "Heute" : o.date === add(t, 1) ? "Morgen" : dk(o.date)}</span></span><span class="r">${hm(o.dur)}</span></button>`).join("") : `<div class="empty">In den nächsten zwei Wochen ist nichts geplant.</div>`}</div></section>`;
-  if (id === "tt") return `<main><button class="back" data-a="pop">${ic(I.left)}Zurück</button><div class="head"><h1>Tischtennis</h1></div>
+  if (id === "tt") return `${topB("Tischtennis")}
   ${quick([["gmNew", "tt", "Spiel"], ["ptNew", "stat", "TTR"], ["noteNew", "edit", "Notiz"], S.timer ? ["timerOpen", "play", "Timer"] : ["free", "play", "Training", 'data-id="tt"']])}
   ${ttCard()}${ttGames()}
   ${todo.replace(/<\/section>$/, () => ttMore("tech") + "</section>")}
   <section><div class="sh"><h2>Trainingszeit</h2></div><div class="mut sm" id="al"></div><div class="big" id="av"></div><div class="cols" id="ac"></div></section>
-  ${ttAll ? `${ttMore()}<section><div class="sh"><h2>Weitere Messwerte</h2></div>${ms.length ? `<div class="tiles">${ms.map(mTile).join("")}</div><div style="height:10px"></div>` : ""}${sugs(id)}</section>${last}${next}` : `<button class="btn q" style="margin-top:30px" data-a="ttMehr">Notizen und mehr anzeigen</button>`}</main>`;
+  ${ttAll ? `${ttMore()}<section><div class="sh"><h2>Weitere Messwerte</h2></div>${ms.length ? `<div class="tiles">${ms.map(mTile).join("")}</div><div style="height:10px"></div>` : ""}${sugs(id)}</section>${last}${next}` : `<button class="btn q" style="margin-top:30px" data-a="ttMehr">Notizen und mehr anzeigen</button>`}`;
   return `<main><button class="back" data-a="pop">${ic(I.left)}Zurück</button><div class="head" style="display:flex;align-items:center;gap:14px">${ico(id)}<h1>${a.full}</h1></div>
   <div><div class="mut sm" id="al"></div><div class="big" id="av"></div><div class="cols" id="ac"></div></div>
   <div><button class="pill" data-a="free" data-id="${id}"><span class="go">${ic(I.play)}</span><span class="t"><b>Jetzt starten</b><span>${td ? esc(nameOf(td)) + ", " + hm(td.dur) + " geplant" : "Timer ohne Plan"}</span></span>${ic(I.right)}</button></div>
@@ -823,25 +824,31 @@ const taskRow = (x, p) => (p = typeof p === "string" ? p : "",  `<div class="row
 const e1 = s => s.reps <= 1 ? s.kg : s.kg * (1 + s.reps / 30);
 const liftDays = l => { const m = {}; l.sets.forEach(s => { const e = e1(s); if (!m[s.date] || e > m[s.date].e) m[s.date] = { ...s, e }; }); return Object.values(m).sort((a, b) => a.date < b.date ? -1 : 1); };
 const spark = (v, c) => { const a = Math.min(...v), b = Math.max(...v), P = v.map((x, i) => [3 + i / (v.length - 1) * 58, 24 - (b > a ? (x - a) / (b - a) : .5) * 20]), e = P[P.length - 1]; return `<svg width="66" height="28" aria-hidden="true"><path d="${curve(P)}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/><circle cx="${e[0]}" cy="${e[1]}" r="3" fill="${c}"/></svg>`; };
-const drawArea = () => { if (!pushed || pushed[0] === "p") return; const id = pushed; if (id === "reg") return drawReg(); if (id === "tt") drawTtr(); cols($("ac"), { b: buckets("12"), ids: [id], goal: goal(id), k: "a" + id, onSel: (x, v, t) => { $("al").textContent = x.a === mon(today()) ? "Diese Woche" : x.t; $("av").innerHTML = big(t); } }); };
+const drawArea = (id = pushed) => { if (!id || id[0] === "p") return; if (id === "reg") return drawReg(); if (id === "tt") drawTtr(); cols($("ac"), { b: buckets("12"), ids: [id], goal: goal(id), k: "a" + id, onSel: (x, v, t) => { $("al").textContent = x.a === mon(today()) ? "Diese Woche" : x.t; $("av").innerHTML = big(t); } }); };
 
 /* ---------- Zeichnen ---------- */
-const T = [["home", "Heute", "home"], ["stat", "Fortschritt", "stat"], ["", "Neu", "plus"], ["sf", "ScriptForge", "sf"], ["more", "Mehr", "more"]];
+const T = [["home", "Heute", "home"], ["stat", "Fortschritt", "stat"], ["", "Neu", "plus"], ["sf", "ScriptForge", "sf"], ["tt", "Tischtennis", "tt"]];
 const render = enter => {
   const y0 = scrollY, v = $("view"), s1 = enter ? null : snap(v), s2 = pushed ? snap($("push")) : null;
-  v.innerHTML = { home: vHome, sf: vSF, stat: vStat, more: vMore }[tab]();
+  v.innerHTML = { home: vHome, sf: vSF, stat: vStat, tt: () => vArea("tt") }[tab]();
   v.classList.toggle("enter", !!enter); if (enter) { v.style.setProperty("--ex", dir * 26 + "px"); v.style.setProperty("--ey", dir ? "0px" : "12px"); dir = 0; }
   $("tabs").innerHTML = T.map(([k, l, i]) => k ? `<button data-a="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ""}>${ic(I[i])}${l}</button>` : `<button class="fab" data-a="new" aria-label="Neue Einheit"><span>${ic(I.plus)}</span></button>`).join("");
   $("tabs").classList.toggle("hop", !!enter);
   if (tab === "home") drawHero(enter);
   if (tab === "stat") drawStat(enter);
   if (tab === "sf") drawSF();
+  if (tab === "tt") drawArea("tt");
+  if (sideOn) { const y = $("side").scrollTop; $("side").innerHTML = vMore(); $("side").scrollTop = y; }
   if (!enter && scrollY !== y0) scrollTo({ top: y0, behavior: "instant" });
   slide(v, true); if (s1) morph(v, s1);
   if (pushed) { const h = pushed[0] === "p" ? vProj(pushed.slice(2)) : vArea(pushed); if (h) { const y = $("push").scrollTop; $("push").innerHTML = h; drawArea(); $("push").scrollTop = y; morph($("push"), s2); } else { pushed = null; $("push").classList.remove("on"); lay(); } }
   mini();
 };
-const lay = () => { const s = $("sheet").classList.contains("on"), t = $("timer").classList.contains("on"), o = !$("ob").hidden; document.body.classList.toggle("lock", s || t || o || !!pushed); document.body.classList.toggle("pu", !!pushed); $("root").inert = s || t || o || !!pushed; $("push").inert = s || t || !pushed; $("ob").inert = s; $("sheet").inert = !s || (t && !fin); $("timer").inert = !t || s; document.body.classList.toggle("ov", !!fin); };
+/* Spalte von links, geht über "Rise" auf. Blätter liegen darüber */
+let sideOn = false;
+{ const d = document.createElement("div"); d.innerHTML = `<div class="dim sd" id="sdim" data-a="sideOff"></div><div class="side" id="side" role="dialog" aria-modal="true" aria-label="Menü" inert></div>`; $("dim").before(...d.children); }
+const side = on => { if (sideOn === on) return; sideOn = on; const p = $("side"); if (on) { p.innerHTML = vMore(); p.scrollTop = 0; } p.classList.toggle("on", on); $("sdim").classList.toggle("on", on); document.body.classList.toggle("so", on); lay(); (on ? p : $("view")).querySelector(".brand button")?.focus({ preventScroll: true }); };
+const lay = () => { const s = $("sheet").classList.contains("on"), t = $("timer").classList.contains("on"), o = !$("ob").hidden; document.body.classList.toggle("lock", s || t || o || !!pushed || sideOn); document.body.classList.toggle("pu", !!pushed); $("root").inert = s || t || o || !!pushed || sideOn; $("side").inert = s || t || o || !sideOn; $("push").inert = s || t || !pushed; $("ob").inert = s; $("sheet").inert = !s || (t && !fin); $("timer").inert = !t || s; document.body.classList.toggle("ov", !!fin); };
 /* Papierkorb: act() vergleicht vorher und nachher, so landet alles Gelöschte hier. 30 Tage */
 const TL = ["reg", "log", "plan", "tasks", "exams", "lifts", "metrics", "sess", "games", "sf.videos", "sf.projects", "sf.wins", "sf.money"], TN = [["metrics", "vals"], ["lifts", "sets"], ["sf.projects", "steps"]];
 const tl = (o, k) => k.split(".").reduce((q, n) => q?.[n], o) || [];
@@ -1028,7 +1035,7 @@ const icsText = () => {
 };
 $("file").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (d.v !== 1 || (d.sf && !Array.isArray(d.sf.weekly)) || (d.sf?.money && !Array.isArray(d.sf.money)) || ["metrics", "sess", "games", "trash", "reg"].some(k => d[k] && !Array.isArray(d[k])) || !Array.isArray(d.plan) || !Array.isArray(d.log)) throw 0; ask("Sicherung laden?", "Deine aktuellen Daten werden durch die Datei ersetzt.", "Ersetzen", () => { S = Object.assign(blank(), d, { ready: true }); $("ob").hidden = true; save(); render(true); lay(); toast("Sicherung geladen"); }); }
+  try { const d = JSON.parse(await f.text()); if (d.v !== 1 || (d.sf && !Array.isArray(d.sf.weekly)) || (d.sf?.money && !Array.isArray(d.sf.money)) || ["metrics", "sess", "games", "trash", "reg"].some(k => d[k] && !Array.isArray(d[k])) || !Array.isArray(d.plan) || !Array.isArray(d.log)) throw 0; ask("Sicherung laden?", "Deine aktuellen Daten werden durch die Datei ersetzt.", "Ersetzen", () => { side(false); S = Object.assign(blank(), d, { ready: true }); $("ob").hidden = true; save(); render(true); lay(); toast("Sicherung geladen"); }); }
   catch (x) { toast("Das ist keine Rise-Sicherung."); }
 };
 
@@ -1079,8 +1086,9 @@ const doStep = (f, d) => {
 };
 const X = {
   ...XS, ...XR, ...XM, ...XT, ...XG,
+  side: () => { hap(); side(true); }, sideOff: () => side(false),
   beat: () => document.querySelectorAll("#view .mark,#ob .mark").forEach(m => { m.classList.remove("beat"); m.getBoundingClientRect(); m.classList.add("beat"); }),
-  tab: d => { if (tab === d.v) { if (tab === "home" && day !== today()) { day = today(); render(); } return scrollTo({ top: 0, behavior: "smooth" }); } { const q = ["home", "stat", "sf", "more"]; dir = Math.sign(q.indexOf(d.v) - q.indexOf(tab)); } tab = d.v; day = today(); scrollTo(0, 0); render(true); },
+  tab: d => { if (tab === d.v) { if (tab === "home" && day !== today()) { day = today(); render(); } return scrollTo({ top: 0, behavior: "smooth" }); } { const q = ["home", "stat", "sf", "tt"]; if (d.v === "tt") { ttAll = false; ttSel = null; ttAn = true; } dir = Math.sign(q.indexOf(d.v) - q.indexOf(tab)); } tab = d.v; day = today(); scrollTo(0, 0); render(true); },
   hr: d => { hr = d.v; render(); drawHero(true); },
   hsel: d => { heroA = heroA === d.id ? null : d.id; hap(); cancelAnimationFrame(cu); render(); an($("hv"), [{ opacity: .2 }, { opacity: 1 }], { duration: 260 }); const p = heroA && document.querySelector(`#hero [data-h=${heroA}] path`); if (p) p.classList.add("draw"); }, sr: d => { sr = d.v; render(); },
   filt: d => { filt = filt === d.id ? null : d.id; drawStat(); },
@@ -1091,7 +1099,7 @@ const X = {
     const o = byKey(d.k); if (!o) return;
     if (o.free) { F = { k: d.k }; return openSheet(shOpen); }
     if (!o.log && o.date > today()) return toast("Dieser Tag liegt noch vor dir.");
-    if (o.log) { const id = o.log.id; return ask("Haken wirklich entfernen?", `Bei „${esc(nameOf(o))}“ sind ${hm(o.log.min)}${o.log.eff ? " und deine Bewertung" : ""} eingetragen. Das fällt dann weg. 30 Tage lang kannst du es unter „Mehr“ zurückholen.`, "Entfernen", () => act("Entfernt", () => { S.log = S.log.filter(l => l.id !== id); })); }
+    if (o.log) { const id = o.log.id; return ask("Haken wirklich entfernen?", `Bei „${esc(nameOf(o))}“ sind ${hm(o.log.min)}${o.log.eff ? " und deine Bewertung" : ""} eingetragen. Das fällt dann weg. 30 Tage lang kannst du es zurückholen: oben auf „Rise“ tippen, dann „Zuletzt gelöscht“.`, "Entfernen", () => act("Entfernt", () => { S.log = S.log.filter(l => l.id !== id); })); }
     if (sheetFn === shOpen) closeSheet();
     const id = uid(); just = o.key; const left = occ(o.date).filter(x => !x.log).length === 1 && o.date === today();
     act(left ? "Alles erledigt. Stark." : hm(o.dur) + " " + ar(o.area).name + " geschafft", () => S.log.push({ id, ref: o.key, area: o.area, title: o.title, date: o.date, min: o.dur })); askRate(id);
@@ -1106,7 +1114,7 @@ const X = {
   fmode: d => { F.mode = d.v; if (d.v === "log" && F.date > today()) F.date = today(); reSheet(); }, fscope: d => { F.scope = d.v; reSheet(); }, farea: d => { F.area = d.id; reSheet(); },
   frep: d => { F.rep = d.v; if (d.v === "week" && !F.days.length) F.days = [wd(F.date || today())]; reSheet(); }, fday: d => { const i = +d.i; F.days = F.days.includes(i) ? F.days.filter(x => x !== i) : [...F.days, i]; reSheet(); }, fsave: saveF,
   step: d => doStep(d.f, +d.d),
-  area: d => { pushed = d.id; sel.rs = sel.rc = null; ttAll = false; F = {}; ttSel = null; ttAn = true; const p = $("push"); p.innerHTML = vArea(pushed); p.scrollTop = 0; p.classList.add("on"); lay(); drawArea(); },
+  area: d => { if (d.id === "tt") { if (pushed) X.pop(); return X.tab({ v: "tt" }); } pushed = d.id; sel.rs = sel.rc = null; ttAll = false; F = {}; ttSel = null; ttAn = true; const p = $("push"); p.innerHTML = vArea(pushed); p.scrollTop = 0; p.classList.add("on"); lay(); drawArea(); },
   pop: () => { pushed = null; $("push").classList.remove("on"); lay(); render(); },
   task: d => { const x = S.tasks.find(q => q.id === d.id); if (!x.done) just = x.id; act(null, () => { x.done = x.done ? null : today(); }); }, taskDel: d => act("Aufgabe gelöscht", () => { S.tasks = S.tasks.filter(x => x.id !== d.id); }),
   goals: () => openSheet(shGoals), goalsPlan: () => { S.goals = {}; save(); render(); reSheet(); },
@@ -1131,9 +1139,9 @@ const X = {
   eff: d => setEff(d.id, +d.n), rateDone: () => { const q = rq; closeSheet(); rq = q; if (q.length) rqt = setTimeout(nextRate, 420); },
   timerDrop: () => { hideT(); act("Timer verworfen", () => { const t = S.timer, m = Math.round(el() / 60); if (m > 0) bin("log", { id: uid(), ...(t.key ? { ref: t.key } : {}), area: t.area, title: t.title, date: t.date, start: t.start, real: true, min: m }, { n: "Verworfener Timer" }); S.timer = null; }); },
   ics: async () => { if (await give("rise.ics", "text/calendar", icsText())) toast("Kalenderdatei erstellt"); }, backup: async () => { if (await give("rise-" + today() + ".json", "application/json", JSON.stringify(S))) toast("Sicherung erstellt"); }, restore: () => $("file").click(),
-  wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Messwerte, Kraftwerte, Tischtennis-Notizen alles aus ScriptForge und „Zuletzt gelöscht“ sind danach endgültig weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
+  wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Messwerte, Kraftwerte, Tischtennis-Notizen, alles aus ScriptForge und „Zuletzt gelöscht“ sind danach endgültig weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { side(false); S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
   askYes: () => { const f = F.fn; closeSheet(); f(); },
-  endDemo: () => { S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); },
+  endDemo: () => { side(false); S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); },
   demo: () => { demo(); save(); $("ob").hidden = true; lay(); render(true); }, obNext: () => { obStep = 1; ob(); $("ob").scrollTop = 0; },
   obDay: d => { const x = OB[+d.n], i = +d.i, s = $("ob").scrollTop; x.days = x.days.includes(i) ? x.days.filter(q => q !== i) : [...x.days, i].sort(); ob(); $("ob").scrollTop = s; },
   obDone: () => { S.plan = OB.filter(x => x.days.length).map(x => ({ id: uid(), title: "", note: "", from: today(), ...x })); S.ready = true; save(); $("ob").hidden = true; scrollTo(0, 0); lay(); render(true); navigator.storage?.persist?.().catch(() => { }); }
@@ -1151,13 +1159,16 @@ document.addEventListener("click", e => { const t = e.target.closest("[data-a]")
 document.addEventListener("input", e => { const d = e.target.dataset; if (d.f) F[d.f] = e.target.value; if (d.f === "p") ptOut(); if (d.f === "t") gmOut(); if (d.o) { if (d.o === "own") S.tt.own = e.target.value; else S.tt.draft[+d.o].t = e.target.value; save(); ttOut(); } });
 document.addEventListener("change", e => { if (e.target.id === "gd" && sheetFn) reSheet(); });
 document.addEventListener("submit", e => { e.preventDefault(); const f = e.target, v = f.querySelector("input").value.trim(), id = f.dataset.id, box = f.closest("#push,#view").id; if (!v) return; act(null, () => { if (f.dataset.s === "step") S.sf.projects.find(p => p.id === id).steps.push({ id: uid(), text: v }); else S.tasks.push({ id: uid(), area: id, text: v }); }); $(box).querySelector("form.add input")?.focus(); });
-document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("timer").classList.contains("on") && !(fin && sheetFn)) fin ? X.finDone() : hideT(); else if (sheetFn) closeSheet(); else if (pushed) X.pop(); });
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("timer").classList.contains("on") && !(fin && sheetFn)) fin ? X.finDone() : hideT(); else if (sheetFn) closeSheet(); else if (sideOn) side(false); else if (pushed) X.pop(); });
 document.addEventListener("touchstart", () => { }, { passive: true });
-{ let x0 = null, y0 = 0; document.addEventListener("touchstart", e => { x0 = e.target.closest("#days") ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true }); document.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60 && Math.abs(e.changedTouches[0].clientY - y0) < 50) X.week({ n: dx < 0 ? 7 : -7 }); x0 = null; }, { passive: true }); }
+/* Spalte aufwischen vom linken Rand, zuwischen nach links */
+{ let x0 = null, y0 = 0; const go = e => { const t = e.touches[0]; x0 = e.touches.length === 1 && !sheetFn && !pushed && (sideOn ? e.target.closest("#side,#sdim") : t.clientX < 24 && e.target.closest("#view")) ? t.clientX : null; y0 = t.clientY; };
+  document.addEventListener("touchstart", go, { passive: true }); document.addEventListener("touchend", e => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0; if (Math.abs(t.clientY - y0) < 50 && (sideOn ? dx < -50 : dx > 50)) side(!sideOn); x0 = null; }, { passive: true }); }
+{ let x0 = null, y0 = 0; document.addEventListener("touchstart", e => { x0 = e.target.closest("#days") && e.touches[0].clientX >= 24 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true }); document.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60 && Math.abs(e.changedTouches[0].clientY - y0) < 50) X.week({ n: dx < 0 ? 7 : -7 }); x0 = null; }, { passive: true }); }
 let lastDay = today();
 document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.timer) wake(); if (today() !== lastDay) { lastDay = day = today(); if (!sheetFn) render(); } });
 setInterval(tick, 1000);
-let rw = innerWidth; addEventListener("resize", () => { if (innerWidth === rw) return; rw = innerWidth; drawHero(); if (tab === "stat") drawStat(); if (tab === "sf") drawSF(); drawArea(); });
+let rw = innerWidth; addEventListener("resize", () => { if (innerWidth === rw) return; rw = innerWidth; drawHero(); if (tab === "stat") drawStat(); if (tab === "sf") drawSF(); if (tab === "tt") drawArea("tt"); drawArea(); });
 
 /* ---------- Start ---------- */
 $("splash").innerHTML = mark("intro");
