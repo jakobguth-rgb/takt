@@ -47,7 +47,7 @@ const A = [
   { id: "kraft", name: "Kraft", full: "Krafttraining" },
   { id: "abi", name: "Abi", full: "Abi lernen" },
   { id: "tt", name: "Tischtennis", full: "Tischtennis" },
-  { id: "sf", name: "ScriptForge", full: "ScriptForge" }
+  { id: "sf", name: "SceneBlade", full: "SceneBlade" }
 ];
 const ar = id => A.find(a => a.id === id) || A[0];
 const G = "#2FD27A"; /* Grün: erledigt und Fortschritt. Weiß: antippbar. Grau: geplant. */
@@ -176,7 +176,7 @@ const brand = (x = "", a = "beat") => `<div class="brand"><button data-a="${a}" 
 const topB = t => brand(`<h1 class="pt">${t}</h1>`, "side");
 const quick = l => `<div class="ars qk">${l.map(([a, i, t, x = ""]) => `<button data-a="${a}" ${x}><span class="ico">${ic(I[i])}</span>${t}</button>`).join("")}</div>`;
 const moreB = t => F.more || F.id ? "" : `<button class="btn x" data-a="more">${t}</button>`;
-const area5 = (act, cur, me) => `<div class="ars ${me ? "six" : ""}">${(me ? MA : A).map(x => `<button data-a="${act}" data-id="${x.id}" ${cur == null ? "" : `aria-pressed="${x.id === cur}"`}><span class="ico">${ic(I[x.id])}</span>${x.name === "ScriptForge" ? "Script&shy;Forge" : x.name === "Tischtennis" ? "Tisch&shy;tennis" : x.name}</button>`).join("")}</div>`;
+const area5 = (act, cur, me) => `<div class="ars ${me ? "six" : ""}">${(me ? MA : A).map(x => `<button data-a="${act}" data-id="${x.id}" ${cur == null ? "" : `aria-pressed="${x.id === cur}"`}><span class="ico">${ic(I[x.id])}</span>${x.name === "SceneBlade" ? "Scene&shy;Blade" : x.name === "Tischtennis" ? "Tisch&shy;tennis" : x.name}</button>`).join("")}</div>`;
 const rg = p => `<svg class="rg" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20"/>${p > 0 ? `<circle cx="22" cy="22" r="20" pathLength="1" style="--p:${Math.min(1, p).toFixed(3)}"/>` : ""}</svg>`;
 const hs1 = m => m < 60 ? Math.round(m) + " min" : nf(m / 60) + " h";
 const mb = v => { const t = Math.max(1, ...v); return `<span class="mb" aria-hidden="true">${v.map((x, i) => `<i class="${i === v.length - 1 ? "on" : ""}" style="height:${Math.max(4, x / t * 100)}%"></i>`).join("")}</span>`; };
@@ -645,7 +645,7 @@ const trend = (el, { b, v, k, anim, onSel }) => {
   pick();
 };
 
-/* ---------- ScriptForge ---------- */
+/* ---------- SceneBlade ---------- */
 const STG = ["Idee", "Skript", "Schnitt", "Gepostet"], PLAT = ["Instagram", "TikTok", "YouTube"];
 const posted = (a, b) => S.sf.videos.filter(v => v.stage === 3 && v.date >= a && v.date <= b).length;
 const wCount = (w, m) => w.vid ? posted(m, add(m, 6)) : S.sf.wlog.filter(l => l.w === w.id && l.date >= m && l.date <= add(m, 6)).length;
@@ -667,7 +667,7 @@ const moL = type => S.sf.money.filter(e => e.type === type).flatMap(e => moDays(
 const moV = () => {
   const a = moSum(moL("in")), b = moSum(moL("out")), l = S.sf.money.slice().sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : 0);
   const box = (k, t) => `<section><h2 style="margin-bottom:10px">${t}</h2><div class="mut sm" id="${k}l"></div><div class="big" id="${k}v"></div><div class="mut sm" id="${k}u"></div><div class="cols" id="${k}c"></div></section>`;
-  return `<div style="margin-top:26px">${l.length ? `<div class="mut sm">Bilanz bis heute</div><div class="big">${eurS(a - b)}<i>€</i></div><div class="sm mut">${a >= b ? `<span class="up">Deine Ausgaben sind wieder drin</span>` : `Noch ${eur(b - a)} € bis deine Ausgaben wieder drin sind`}</div>` : `<div class="card"><div class="empty"><b>Was kostet ScriptForge, was bringt es ein?</b>Tippe oben auf Einnahme oder Ausgabe. Rise zeigt dir beides als Kurve.</div></div>`}</div>
+  return `<div style="margin-top:26px">${l.length ? `<div class="mut sm">Bilanz bis heute</div><div class="big">${eurS(a - b)}<i>€</i></div><div class="sm mut">${a >= b ? `<span class="up">Deine Ausgaben sind wieder drin</span>` : `Noch ${eur(b - a)} € bis deine Ausgaben wieder drin sind`}</div>` : `<div class="card"><div class="empty"><b>Was kostet SceneBlade, was bringt es ein?</b>Tippe oben auf Einnahme oder Ausgabe. Rise zeigt dir beides als Kurve.</div></div>`}</div>
   ${l.length ? `${box("gi", "Verdient")}${box("go", "Ausgegeben")}<section><div class="sh"><h2>Einträge</h2></div><div class="card">${l.slice(0, moAll ? 999 : 6).map(e => { const n = moDays(e).length; return `<button class="row flat tap" data-a="moEdit" data-id="${e.id}"><span class="t"><b class="b ell">${esc(e.text || (e.type === "in" ? "Einnahme" : "Ausgabe"))}</b><span class="mut sm">${e.rep ? `Jeden Monat seit ${dm(e.date)} ${e.date.slice(0, 4)}${e.to ? ", beendet" : ""}` : dm(e.date) + " " + e.date.slice(0, 4)}</span></span><span class="r num ${e.type === "in" ? "up" : ""}">${e.type === "in" ? "+" : "−"}${eur(e.amt * (e.rep ? n : 1))} €${e.rep ? `<small>${n} × ${eur(e.amt)} €</small>` : ""}</span></button>`; }).join("")}</div>${l.length > 6 && !moAll ? `<button class="btn x" data-a="moAll">Alle ${l.length} anzeigen</button>` : ""}</section>` : ""}`;
 };
 const drawMo = () => {
@@ -724,7 +724,7 @@ const vSF = () => {
     const w = sf.wins.slice().sort((a, b) => a.date < b.date ? 1 : -1);
     h += `<section><div class="sh"><h2>${w.length ? w.length + (w.length === 1 ? " Erfolg" : " Erfolge") : "Erfolge"}</h2></div><div class="wins">${w.map(x => `<button data-a="win" data-id="${x.id}"><b class="b">${esc(x.text)}</b><span class="mut sm">${dm(x.date)} ${x.date.slice(0, 4)}</span></button>`).join("")}</div>${w.length ? "" : `<div class="card"><div class="empty"><b>Halte fest, was geklappt hat</b>Der erste Nutzer, ein starkes Video, ein fertiges Feature. Abgeschlossene Projekte landen von selbst hier.</div></div>`}</section>`;
   }
-  return `${topB("ScriptForge")}${quick([["vid", "vid", "Video"], ["moNew", "inn", "Einnahme", 'data-v="in"'], ["moNew", "out", "Ausgabe", 'data-v="out"'], ["win", "star", "Erfolg"]])}${seg("sfv", sfv, [["w", "Woche"], ["v", "Videos"], ["p", "Projekte"], ["g", "Geld"]])}${h}`;
+  return `${topB("SceneBlade")}${quick([["vid", "vid", "Video"], ["moNew", "inn", "Einnahme", 'data-v="in"'], ["moNew", "out", "Ausgabe", 'data-v="out"'], ["win", "star", "Erfolg"]])}${seg("sfv", sfv, [["w", "Woche"], ["v", "Videos"], ["p", "Projekte"], ["g", "Geld"]])}${h}`;
 };
 const drawSF = () => {
   drawMo(); if (!$("fc")) return; const b = buckets("8"), m = mon(today()), wk = x => x.a === m ? "Diese Woche" : x.t;
@@ -792,7 +792,7 @@ const vMore = () => {
   return `${brand("", "sideOff")}${demoNote()}
   <section style="margin-top:0"><div class="sh"><h2>Wochenplan</h2><button data-a="newSer">Neu</button></div><div class="card">${ser.length ? ser.sort((a, b) => A.indexOf(ar(a.area)) - A.indexOf(ar(b.area))).map(p => `<button class="row tap" data-a="editSer" data-id="${p.id}">${ico(p.area)}<span class="t"><b class="b ell">${esc(nameOf(p))}</b><span class="mut sm num">${p.days.length === 7 ? "Täglich" : p.days.map(d => WD[d]).join(", ")} · ${hm(p.dur)}</span></span>${ic(I.right, "chev")}</button>`).join("") : `<div class="empty"><b>Noch kein fester Plan</b>Lege fest, was jede Woche wiederkommt.</div>`}</div></section>
   <section><div class="sh"><h2>Ziele</h2></div><div class="card">${link("goals", "target", "Wochenziele", hm(A.reduce((n, a) => n + goal(a.id), 0)) + " pro Woche")}${link("exam", "abi", "Prüfung eintragen", S.exams.length ? S.exams.length + (S.exams.length === 1 ? " eingetragen" : " eingetragen") : "Mit Countdown auf der Startseite")}</div></section>
-  <section><div class="sh"><h2>Daten</h2></div><div class="card">${link("ics", "cal", "In den iPhone-Kalender", "Ganztägig, mit Erinnerung um 8 Uhr")}${link("binOpen", "back", "Zuletzt gelöscht", S.trash.length ? `${S.trash.length} ${S.trash.length === 1 ? "Eintrag" : "Einträge"} zum Zurückholen` : "30 Tage lang zurückholen")}${link("backup", "save", "Sicherung speichern", "Alles in einer Datei")}${link("restore", "load", "Sicherung laden", "Ersetzt die aktuellen Daten")}${link("wipe", "trash", "Alles löschen", "Plan, Einträge und ScriptForge")}</div><p class="mut xs" style="margin:12px 4px 0">Deine Daten liegen nur auf diesem Gerät. Sichere sie ab und zu, zum Beispiel in iCloud Drive.</p></section>`;
+  <section><div class="sh"><h2>Daten</h2></div><div class="card">${link("ics", "cal", "In den iPhone-Kalender", "Ganztägig, mit Erinnerung um 8 Uhr")}${link("binOpen", "back", "Zuletzt gelöscht", S.trash.length ? `${S.trash.length} ${S.trash.length === 1 ? "Eintrag" : "Einträge"} zum Zurückholen` : "30 Tage lang zurückholen")}${link("backup", "save", "Sicherung speichern", "Alles in einer Datei")}${link("restore", "load", "Sicherung laden", "Ersetzt die aktuellen Daten")}${link("wipe", "trash", "Alles löschen", "Plan, Einträge und SceneBlade")}</div><p class="mut xs" style="margin:12px 4px 0">Deine Daten liegen nur auf diesem Gerät. Sichere sie ab und zu, zum Beispiel in iCloud Drive.</p></section>`;
 };
 
 /* ---------- Bereich ---------- */
@@ -827,7 +827,7 @@ const spark = (v, c) => { const a = Math.min(...v), b = Math.max(...v), P = v.ma
 const drawArea = (id = pushed) => { if (!id || id[0] === "p") return; if (id === "reg") return drawReg(); if (id === "tt") drawTtr(); cols($("ac"), { b: buckets("12"), ids: [id], goal: goal(id), k: "a" + id, onSel: (x, v, t) => { $("al").textContent = x.a === mon(today()) ? "Diese Woche" : x.t; $("av").innerHTML = big(t); } }); };
 
 /* ---------- Zeichnen ---------- */
-const T = [["home", "Heute", "home"], ["stat", "Fortschritt", "stat"], ["", "Neu", "plus"], ["sf", "ScriptForge", "sf"], ["tt", "Tischtennis", "tt"]];
+const T = [["home", "Heute", "home"], ["stat", "Fortschritt", "stat"], ["", "Neu", "plus"], ["sf", "SceneBlade", "sf"], ["tt", "Tischtennis", "tt"]];
 const render = enter => {
   const y0 = scrollY, v = $("view"), s1 = enter ? null : snap(v), s2 = pushed ? snap($("push")) : null;
   v.innerHTML = { home: vHome, sf: vSF, stat: vStat, tt: () => vArea("tt") }[tab]();
@@ -1139,7 +1139,7 @@ const X = {
   eff: d => setEff(d.id, +d.n), rateDone: () => { const q = rq; closeSheet(); rq = q; if (q.length) rqt = setTimeout(nextRate, 420); },
   timerDrop: () => { hideT(); act("Timer verworfen", () => { const t = S.timer, m = Math.round(el() / 60); if (m > 0) bin("log", { id: uid(), ...(t.key ? { ref: t.key } : {}), area: t.area, title: t.title, date: t.date, start: t.start, real: true, min: m }, { n: "Verworfener Timer" }); S.timer = null; }); },
   ics: async () => { if (await give("rise.ics", "text/calendar", icsText())) toast("Kalenderdatei erstellt"); }, backup: async () => { if (await give("rise-" + today() + ".json", "application/json", JSON.stringify(S))) toast("Sicherung erstellt"); }, restore: () => $("file").click(),
-  wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Messwerte, Kraftwerte, Tischtennis-Notizen, alles aus ScriptForge und „Zuletzt gelöscht“ sind danach endgültig weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { side(false); S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
+  wipe: () => ask("Alles löschen?", "Plan, Einträge, Aufgaben, Messwerte, Kraftwerte, Tischtennis-Notizen, alles aus SceneBlade und „Zuletzt gelöscht“ sind danach endgültig weg. Speichere vorher eine Sicherung, wenn du sie noch brauchst.", "Alles löschen", () => { side(false); S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); }),
   askYes: () => { const f = F.fn; closeSheet(); f(); },
   endDemo: () => { side(false); S = blank(); OB = null; obStep = 1; save(); tab = "home"; render(); ob(); },
   demo: () => { demo(); save(); $("ob").hidden = true; lay(); render(true); }, obNext: () => { obStep = 1; ob(); $("ob").scrollTop = 0; },
